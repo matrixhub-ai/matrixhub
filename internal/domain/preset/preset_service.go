@@ -17,12 +17,14 @@ package preset
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 
 	"github.com/matrixhub-ai/matrixhub/internal/domain/git"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/model"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/project"
+	"github.com/matrixhub-ai/matrixhub/internal/domain/syncjob"
 	"github.com/matrixhub-ai/matrixhub/internal/infra/log"
 )
 
@@ -115,4 +117,45 @@ func (s *Service) reconcileModel(ctx context.Context, spec ModelSpec) error {
 		}
 	}
 	return nil
+}
+
+// PendingDownload returns the cache job status only for a preset whose repository
+// still contains no upstream files. Older pull jobs do not always set SyncedAt.
+func (s *Service) PendingDownload(ctx context.Context, m *model.Model) (*syncjob.SyncJobStatus, error) {
+	// A newly created empty model has no catalog size. A completed proxy pull
+	// sets SyncedAt; metadata refreshes can also populate the README.
+	if m.Size == 0 || m.SyncedAt != nil || m.ReadmeContent != "" {
+		return nil, nil
+	}
+	if !slices.ContainsFunc(s.manifest.Models, func(spec ModelSpec) bool {
+		return spec.Project == m.ProjectName && spec.Name == m.Name
+	}) {
+		return nil, nil
+	}
+	prj, err := s.projectRepo.GetProjectByName(ctx, m.ProjectName)
+	if err != nil || !prj.HasProxy() {
+		return nil, err
+	}
+	jobStatus, err := s.presetRepo.LatestCacheJobStatus(ctx, m.ProjectName, m.Name, m.CreatedAt)
+	if err != nil || jobStatus == syncjob.SyncJobStatusSucceeded {
+		return nil, err
+	}
+	if jobStatus == syncjob.SyncJobStatusRunning || jobStatus == syncjob.SyncJobStatusPending {
+		return &jobStatus, nil
+	}
+	exists, err := s.gitRepo.RepositoryExists(ctx, "models", m.ProjectName, m.Name)
+	if err != nil {
+		return nil, err
+	}
+	if exists {
+		files, err := s.gitRepo.GetTree(ctx, "models", m.ProjectName, m.Name, m.DefaultBranch, "")
+		if err != nil {
+			return nil, err
+		}
+		// Reconcile initializes a repository with only .gitattributes.
+		if slices.ContainsFunc(files, func(file *git.TreeEntry) bool { return file.Name != ".gitattributes" }) {
+			return nil, nil
+		}
+	}
+	return &jobStatus, nil
 }

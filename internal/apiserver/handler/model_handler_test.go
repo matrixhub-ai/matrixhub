@@ -46,6 +46,7 @@ import (
 	"github.com/matrixhub-ai/matrixhub/internal/domain/git"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/model"
 	modelmocks "github.com/matrixhub-ai/matrixhub/internal/domain/model/mocks"
+	"github.com/matrixhub-ai/matrixhub/internal/domain/preset"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/role"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/syncjob"
 	syncjobmocks "github.com/matrixhub-ai/matrixhub/internal/domain/syncjob/mocks"
@@ -214,7 +215,7 @@ func modelHandlerTestSetup(t *testing.T) (*ModelHandler, *modelmocks.MockIModelS
 	ctrl := gomock.NewController(t)
 	svc := modelmocks.NewMockIModelService(ctrl)
 	authzService := authzmocks.NewMockIAuthzService(ctrl)
-	h, ok := NewModelHandler(svc, authzService, syncjobmocks.NewMockISyncJobService(ctrl)).(*ModelHandler)
+	h, ok := NewModelHandler(svc, authzService, syncjobmocks.NewMockISyncJobService(ctrl), preset.NewService(false, &preset.Manifest{}, nil, nil, nil, nil)).(*ModelHandler)
 	require.True(t, ok)
 	return h, svc, authzService
 }
@@ -292,7 +293,7 @@ func TestNewModelHandler(t *testing.T) {
 	authzService := authzmocks.NewMockIAuthzService(ctrl)
 	syncJobs := syncjobmocks.NewMockISyncJobService(ctrl)
 
-	h, ok := NewModelHandler(svc, authzService, syncJobs).(*ModelHandler)
+	h, ok := NewModelHandler(svc, authzService, syncJobs, &preset.Service{}).(*ModelHandler)
 	require.True(t, ok)
 	require.Same(t, svc, h.ms)
 	require.Same(t, authzService, h.authzService)

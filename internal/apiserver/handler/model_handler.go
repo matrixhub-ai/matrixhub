@@ -29,6 +29,7 @@ import (
 	"github.com/matrixhub-ai/matrixhub/internal/domain/authz"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/git"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/model"
+	"github.com/matrixhub-ai/matrixhub/internal/domain/preset"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/role"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/syncjob"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/user"
@@ -37,16 +38,18 @@ import (
 )
 
 type ModelHandler struct {
+	presets      *preset.Service
 	ms           model.IModelService
 	authzService authz.IAuthzService
 	syncJobs     syncjob.ISyncJobService
 }
 
-func NewModelHandler(modelService model.IModelService, authzService authz.IAuthzService, syncJobService syncjob.ISyncJobService) IHandler {
+func NewModelHandler(modelService model.IModelService, authzService authz.IAuthzService, syncJobService syncjob.ISyncJobService, presets *preset.Service) IHandler {
 	handler := &ModelHandler{
 		ms:           modelService,
 		authzService: authzService,
 		syncJobs:     syncJobService,
+		presets:      presets,
 	}
 	return handler
 }
@@ -319,7 +322,17 @@ func (mh *ModelHandler) GetModel(ctx context.Context, request *modelv1alpha1.Get
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 
-	return modelToProto(model), nil
+	resp := modelToProto(model)
+	pending, err := mh.presets.PendingDownload(ctx, model)
+	if err != nil {
+		// A cache or Git lookup failure should not prevent access to the model's settings.
+		log.Warnw("get preset model download status failed", "project", model.ProjectName, "model", model.Name, "error", err)
+		return resp, nil
+	}
+	if pending != nil {
+		resp.PresetDownload = &modelv1alpha1.PresetDownload{JobStatus: modelv1alpha1.SyncJobStatus(*pending)}
+	}
+	return resp, nil
 }
 
 func (mh *ModelHandler) CreateModel(ctx context.Context, request *modelv1alpha1.CreateModelRequest) (*modelv1alpha1.CreateModelResponse, error) {

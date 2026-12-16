@@ -160,11 +160,7 @@ func NewAPIServer(config *config.Config) *APIServer {
 }
 
 func (server *APIServer) initPresets() {
-	if !server.config.Presets.IsEnabled() {
-		return
-	}
-	service := preset.NewService(true, preset.DefaultManifest(), server.repos.Preset,
-		server.repos.Project, server.repos.Model, server.repos.Git)
+	service := server.services.Preset
 	ctx := context.Background()
 	service.Apply(ctx)
 	service.Reconcile(ctx)
@@ -408,6 +404,7 @@ func (server *APIServer) initSSHBackend() {
 }
 
 type Services struct {
+	Preset  *preset.Service
 	Model   model.IModelService
 	Dataset dataset.IDatasetService
 	Authz   authz.IAuthzService
@@ -496,7 +493,10 @@ func (server *APIServer) initHandlersServicesRepos() {
 		}
 	}
 
+	presets := preset.NewService(server.config.Presets.IsEnabled(), preset.DefaultManifest(),
+		repos.Preset, repos.Project, repos.Model, repos.Git)
 	server.services = &Services{
+		Preset:  presets,
 		Model:   modelService,
 		Dataset: datasetService,
 		Authz:   authzService,
@@ -511,7 +511,7 @@ func (server *APIServer) initHandlersServicesRepos() {
 		handler.NewCurrentUserHandler(repos.User, repos.AccessToken, repos.SSHKey),
 		handler.NewUserHandler(repos.User, authzService),
 		handler.NewDatasetHandler(datasetService),
-		handler.NewModelHandler(modelService, authzService, syncJobService),
+		handler.NewModelHandler(modelService, authzService, syncJobService, presets),
 		handler.NewSyncPolicyHandler(syncPolicyService, syncJobService, repos.Registry, logStore, canc),
 		handler.NewCleanupHandler(cleanupService),
 		handler.NewRoleHandler(),

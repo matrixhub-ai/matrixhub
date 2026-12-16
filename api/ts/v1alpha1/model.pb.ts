@@ -150,6 +150,7 @@ export type Model = {
   parameterCount?: string
   popular?: boolean
   syncedAt?: string
+  presetDownload?: PresetDownload
 }
 
 export type CloneUrls = {
@@ -207,6 +208,10 @@ export type ModelCacheJob = {
   revision?: string
   createdTimestamp?: string
   completedTimestamp?: string
+}
+
+export type PresetDownload = {
+  jobStatus?: MatrixhubV1alpha1Sync_policy.SyncJobStatus
 }
 
 export class Models {

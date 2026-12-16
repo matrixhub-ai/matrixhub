@@ -871,6 +871,10 @@
         },
         "syncedAt": {
           "type": "string"
+        },
+        "presetDownload": {
+          "$ref": "#/definitions/v1alpha1PresetDownload",
+          "description": "Set on model detail while a preset has only its initial repository."
         }
       }
     },
@@ -924,6 +928,15 @@
         }
       },
       "description": "Pagination is for data paging."
+    },
+    "v1alpha1PresetDownload": {
+      "type": "object",
+      "properties": {
+        "jobStatus": {
+          "$ref": "#/definitions/v1alpha1SyncJobStatus",
+          "description": "Unspecified until a cache job has been submitted."
+        }
+      }
     },
     "v1alpha1Revision": {
       "type": "object",
