@@ -9,7 +9,7 @@ For backend package boundaries and dependency rules, see
 - Go 1.26.11+
 - A C compiler for SQLite development (`clang` on macOS, `gcc` on Linux;
   install `build-base` on Alpine). SQLite requires `CGO_ENABLED=1`.
-- Node.js 18+ for the app UI; Node.js 20+ for the documentation website
+- Node.js 18+ for the app UI; Node.js 20.19+ for the documentation website
 - pnpm 10.x (the app UI pins `pnpm >=10 <11` via `ui/package.json` engines)
 - Docker
 
