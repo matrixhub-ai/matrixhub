@@ -19,25 +19,15 @@ on:
       - labeled
       - unlabeled
 
-  # https://docs.github.com/en/actions/using-workflows/events-that-trigger-workflows#pull_request_target
-  pull_request_target:
+  # PR events are recorded by the CI Bot PR workflow (ci-bot-pr.yml) and
+  # handled here, since GitHub blocks pull_request_target by default.
+  # https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target
+  # https://docs.github.com/en/actions/using-workflows/events-that-trigger-workflows#workflow_run
+  workflow_run:
+    workflows:
+      - CI Bot PR
     types:
-      - opened
-      - synchronize
-      - edited
-      - converted_to_draft
-      - ready_for_review
-      - reopened
-      - labeled
-      - unlabeled
-
-# Runs for the same PR or issue execute one at a time, in order, so they
-# cannot race on its labels and approval status comment; runs for different
-# PRs and issues stay parallel. `queue: max` keeps every waiting run instead
-# of cancelling the older pending one, so no command is dropped.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.event.issue.number || github.run_id }}
-  queue: max
+      - completed
 
 env:
   # This plugins is for anyone who can use it
@@ -181,9 +171,97 @@ env:
 permissions: {}
 
 jobs:
+  pr:
+    name: PR Event
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' }}
+    permissions:
+      actions: read
+      pull-requests: read
+    outputs:
+      action: ${{ steps.pr.outputs.action }}
+      number: ${{ steps.pr.outputs.number }}
+      login: ${{ steps.pr.outputs.login }}
+      author_association: ${{ steps.pr.outputs.author_association }}
+      body: ${{ steps.pr.outputs.body }}
+    steps:
+      - name: Load PR Event
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
+        run: |
+          # The recorded event comes from the PR's own code: only take its
+          # action and number, check them, and load the rest from the API.
+          # A PR can only fake or drop its events by changing a workflow
+          # file, which the bot's App token (without workflows: write) can
+          # never merge.
+          dir="${RUNNER_TEMP}/ci-bot-pr-event"
+          gh run download "${RUN_ID}" --repo "${GH_REPOSITORY}" --name ci-bot-pr-event --dir "${dir}"
+          action="$(jq -r '.action' "${dir}/event.json")"
+          number="$(jq -r '.number' "${dir}/event.json")"
+
+          case "${action}" in
+          opened | synchronize | edited | converted_to_draft | ready_for_review | reopened | labeled | unlabeled) ;;
+          *)
+            echo "::error::Unexpected PR event action: ${action}"
+            exit 1
+            ;;
+          esac
+          if [[ ! "${number}" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Unexpected PR number: ${number}"
+            exit 1
+          fi
+
+          pr="$(gh api "repos/${GH_REPOSITORY}/pulls/${number}")"
+          if [[ "$(jq -r '.head.repo.full_name' <<<"${pr}")" != "${HEAD_REPOSITORY}" ]]; then
+            echo "::error::PR #${number} does not come from ${HEAD_REPOSITORY}"
+            exit 1
+          fi
+          # A later push runs its own synchronize event, but only opened and
+          # ready_for_review request reviewers (and opened greets the
+          # author), so those two are never skipped as stale.
+          if [[ "${action}" != "opened" && "${action}" != "ready_for_review" && "$(jq -r '.head.sha' <<<"${pr}")" != "${HEAD_SHA}" ]]; then
+            echo "::notice::PR #${number} is no longer at ${HEAD_SHA}, skipping the stale event"
+            exit 0
+          fi
+
+          delimiter="EOF_$(openssl rand -hex 16)"
+          {
+            echo "action=${action}"
+            echo "number=${number}"
+            echo "login=$(jq -r '.user.login' <<<"${pr}")"
+            echo "author_association=$(jq -r '.author_association' <<<"${pr}")"
+            echo "body<<${delimiter}"
+            jq -r '.body // ""' <<<"${pr}"
+            echo "${delimiter}"
+          } >>"${GITHUB_OUTPUT}"
+
   bot:
     name: Bot
+    needs: pr
+    # PR events run once the pr job has loaded them; every other event skips it.
+    # Fork PR review events run in the fork context without repository vars or
+    # secrets, so skip them here instead of failing during App token generation.
+    if: >-
+      ${{
+        !cancelled() &&
+        (github.event_name != 'workflow_run' || needs.pr.outputs.number != '') &&
+        !(
+          (github.event_name == 'pull_request_review' || github.event_name == 'pull_request_review_comment') &&
+          github.event.pull_request.head.repo.full_name != github.repository
+        )
+      }}
     runs-on: ubuntu-latest
+    # Runs for the same PR or issue execute one at a time, in order, so they
+    # cannot race on its labels and approval status comment; runs for different
+    # PRs and issues stay parallel. `queue: max` keeps every waiting run instead
+    # of cancelling the older pending one, so no command is dropped.
+    concurrency:
+      group: ${{ github.workflow }}-${{ needs.pr.outputs.number || github.event.pull_request.number || github.event.issue.number || github.run_id }}
+      queue: max
     steps:
       - name: Generate CI Bot installation token
         id: generate_ci_bot_token
@@ -197,7 +275,6 @@ jobs:
           permission-issues: write
           permission-pull-requests: write
           permission-statuses: read
-          permission-workflows: write
 
       - name: Issue Opened
         uses: wzshiming/gh-ci-bot@v1.8.0
@@ -218,47 +295,47 @@ jobs:
 
       - name: PR Opened
         uses: wzshiming/gh-ci-bot@v1.8.0
-        if: ${{ github.event_name == 'pull_request_target' && github.event.action == 'opened' }}
+        if: ${{ github.event_name == 'workflow_run' && needs.pr.outputs.action == 'opened' }}
         env:
           GH_TOKEN: ${{ steps.generate_ci_bot_token.outputs.token }}
-          LOGIN: ${{ github.event.pull_request.user.login }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
-          MESSAGE: ${{ github.event.pull_request.body }}
-          ISSUE_NUMBER: ${{ github.event.pull_request.number }}
-          AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          LOGIN: ${{ needs.pr.outputs.login }}
+          AUTHOR: ${{ needs.pr.outputs.login }}
+          MESSAGE: ${{ needs.pr.outputs.body }}
+          ISSUE_NUMBER: ${{ needs.pr.outputs.number }}
+          AUTHOR_ASSOCIATION: ${{ needs.pr.outputs.author_association }}
           ISSUE_KIND: pr
           TYPE: created
           GREETING: |-
-            Hi @${{ github.event.pull_request.user.login }},
+            Hi @${{ needs.pr.outputs.login }},
             Thanks for your pull request!
             ${{ env.BLUNDERBUSS_REVIEWER_COUNT != '0' && 'Reviewers will be requested automatically. You can also use the `/auto-cc` command to request reviews again.' || 'If the PR is ready, use the `/auto-cc` command to assign Reviewer to Review.' }}
             We will review it shortly.
 
       - name: PR Synchronize
         uses: wzshiming/gh-ci-bot@v1.8.0
-        if: ${{ github.event_name == 'pull_request_target' && github.event.action == 'synchronize' }}
+        if: ${{ github.event_name == 'workflow_run' && needs.pr.outputs.action == 'synchronize' }}
         env:
           GH_TOKEN: ${{ steps.generate_ci_bot_token.outputs.token }}
-          LOGIN: ${{ github.event.pull_request.user.login }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
+          LOGIN: ${{ needs.pr.outputs.login }}
+          AUTHOR: ${{ needs.pr.outputs.login }}
           MESSAGE: ""
-          ISSUE_NUMBER: ${{ github.event.pull_request.number }}
-          AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          ISSUE_NUMBER: ${{ needs.pr.outputs.number }}
+          AUTHOR_ASSOCIATION: ${{ needs.pr.outputs.author_association }}
           ISSUE_KIND: pr
           TYPE: synchronize
 
       - name: PR Edited, Reopened or Draft State Changed
         uses: wzshiming/gh-ci-bot@v1.8.0
-        if: ${{ github.event_name == 'pull_request_target' && (github.event.action == 'edited' || github.event.action == 'converted_to_draft' || github.event.action == 'ready_for_review' || github.event.action == 'reopened') }}
+        if: ${{ github.event_name == 'workflow_run' && (needs.pr.outputs.action == 'edited' || needs.pr.outputs.action == 'converted_to_draft' || needs.pr.outputs.action == 'ready_for_review' || needs.pr.outputs.action == 'reopened') }}
         env:
           GH_TOKEN: ${{ steps.generate_ci_bot_token.outputs.token }}
-          LOGIN: ${{ github.event.pull_request.user.login }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
+          LOGIN: ${{ needs.pr.outputs.login }}
+          AUTHOR: ${{ needs.pr.outputs.login }}
           MESSAGE: ""
-          ISSUE_NUMBER: ${{ github.event.pull_request.number }}
-          AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          ISSUE_NUMBER: ${{ needs.pr.outputs.number }}
+          AUTHOR_ASSOCIATION: ${{ needs.pr.outputs.author_association }}
           ISSUE_KIND: pr
-          TYPE: ${{ github.event.action }}
+          TYPE: ${{ needs.pr.outputs.action }}
 
       - name: Issue Labeled or Unlabeled
         uses: wzshiming/gh-ci-bot@v1.8.0
@@ -275,16 +352,16 @@ jobs:
 
       - name: PR Labeled or Unlabeled
         uses: wzshiming/gh-ci-bot@v1.8.0
-        if: ${{ github.event_name == 'pull_request_target' && (github.event.action == 'labeled' || github.event.action == 'unlabeled') }}
+        if: ${{ github.event_name == 'workflow_run' && (needs.pr.outputs.action == 'labeled' || needs.pr.outputs.action == 'unlabeled') }}
         env:
           GH_TOKEN: ${{ steps.generate_ci_bot_token.outputs.token }}
-          LOGIN: ${{ github.event.sender.login }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
+          LOGIN: ${{ github.event.workflow_run.actor.login }}
+          AUTHOR: ${{ needs.pr.outputs.login }}
           MESSAGE: ""
-          ISSUE_NUMBER: ${{ github.event.pull_request.number }}
-          AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          ISSUE_NUMBER: ${{ needs.pr.outputs.number }}
+          AUTHOR_ASSOCIATION: ${{ needs.pr.outputs.author_association }}
           ISSUE_KIND: pr
-          TYPE: ${{ github.event.action }}
+          TYPE: ${{ needs.pr.outputs.action }}
 
       - name: Issue Commented
         uses: wzshiming/gh-ci-bot@v1.8.0
