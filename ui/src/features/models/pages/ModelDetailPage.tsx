@@ -1,6 +1,8 @@
 import {
   Box,
   Button,
+  Center,
+  Loader,
   Menu,
   Tabs,
 } from '@mantine/core'
@@ -12,10 +14,13 @@ import {
   IconTerminal2,
 } from '@tabler/icons-react'
 import {
+  useQuery, useQueryClient, useSuspenseQuery,
+} from '@tanstack/react-query'
+import {
   Link,
   getRouteApi,
   linkOptions,
-  useMatchRoute,
+  useChildMatches,
 } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -23,6 +28,9 @@ import { useTranslation } from 'react-i18next'
 import { useProjectRole } from '@/features/auth/useProjectRole'
 import { type ModelCommandType } from '@/features/models/command-guide/commandGuides'
 import { ModelCommandDrawer } from '@/features/models/command-guide/ModelCommandDrawer'
+import { PresetDownloadNotice } from '@/features/models/components/PresetDownloadNotice'
+import { isUnsyncedProxyModel } from '@/features/models/modelDownload'
+import { modelQueryOptions } from '@/features/models/models.query'
 import { buildModelBadges, buildModelMetaItems } from '@/features/models/models.utils'
 import { UseModelDrawer } from '@/features/models/use-model/UseModelDrawer'
 import {
@@ -31,6 +39,7 @@ import {
   USE_MODEL_ENGINES,
   type UseModelEngine,
 } from '@/features/models/use-model/useModelGuides'
+import { projectDetailQueryOptions } from '@/features/projects/projects.query'
 import { ResourceDetailHeader } from '@/shared/components/ResourceDetailHeader'
 import { usePayloadModal } from '@/shared/hooks/usePayloadModal'
 
@@ -38,10 +47,7 @@ interface ModelDetailPageProps {
   children: ReactNode
 }
 
-const {
-  useLoaderData,
-  useParams,
-} = getRouteApi('/(auth)/(app)/projects_/$projectId/models/$modelId')
+const { useParams } = getRouteApi('/(auth)/(app)/projects_/$projectId/models/$modelId')
 
 export function ModelDetailPage({
   children,
@@ -53,8 +59,19 @@ export function ModelDetailPage({
     projectId, modelId,
   } = useParams()
 
-  const { model } = useLoaderData()
+  const queryClient = useQueryClient()
+  const projectOptions = projectDetailQueryOptions(projectId)
+  const { data: model } = useSuspenseQuery({
+    ...modelQueryOptions(projectId, modelId),
+    refetchOnWindowFocus: (query) => {
+      const project = queryClient.getQueryData(projectOptions.queryKey)
+
+      return query.state.data && isUnsyncedProxyModel(query.state.data, project) ? 'always' : false
+    },
+  })
+  const defaultBranch = model.defaultBranch || 'main'
   const commandDialog = usePayloadModal<ModelCommandType>()
+  const openDownloadGuide = () => commandDialog.open('download')
   const useModelDrawer = usePayloadModal<UseModelEngine>()
   const projectRole = useProjectRole(projectId)
   const hasSettingsRight = projectRole === ProjectRoleType.ROLE_TYPE_PROJECT_ADMIN
@@ -77,7 +94,7 @@ export function ModelDetailPage({
       params: {
         projectId,
         modelId,
-        ref: model.defaultBranch ?? 'main',
+        ref: defaultBranch,
         _splat: '',
       },
     },
@@ -94,17 +111,18 @@ export function ModelDetailPage({
       : []),
   ])
 
-  const matchRoute = useMatchRoute()
-  const isTreeTabRoute = (
-    !!matchRoute({ to: '/projects/$projectId/models/$modelId/tree/$ref/$' })
-    || !!matchRoute({ to: '/projects/$projectId/models/$modelId/blob/$ref/$' })
-    || !!matchRoute({ to: '/projects/$projectId/models/$modelId/commit/$commitId' })
-    || !!matchRoute({ to: '/projects/$projectId/models/$modelId/commits/$ref' })
-  )
-
-  const activeTab = isTreeTabRoute
-    ? 'tree'
-    : (tabRoutes.find(tab => matchRoute({ to: tab.to }))?.id || tabRoutes[0].id)
+  const child = useChildMatches({ select: matches => matches[0] })
+  const isReadme = child?.routeId === '/(auth)/(app)/projects_/$projectId/models/$modelId/'
+  const isSettings = child?.routeId === '/(auth)/(app)/projects_/$projectId/models/$modelId/settings/'
+  const activeTab = isReadme ? 'desc' : isSettings ? 'settings' : 'tree'
+  const isDefaultRoot = child?.routeId === '/(auth)/(app)/projects_/$projectId/models/$modelId/tree/$ref/$'
+    && child.params.ref === defaultBranch && !child.params._splat
+  const checkProject = (isReadme || isDefaultRoot) && !model.syncedAt
+  const project = useQuery({
+    ...projectOptions,
+    enabled: checkProject,
+  })
+  const showNotice = checkProject && project.isSuccess && isUnsyncedProxyModel(model, project.data)
 
   return (
     <Box pt={20} pb={32}>
@@ -130,7 +148,7 @@ export function ModelDetailPage({
                 fw="normal"
                 variant="light"
                 leftSection={<IconDownload size={16} />}
-                onClick={() => commandDialog.open('download')}
+                onClick={openDownloadGuide}
               >
                 {t('model.detail.download')}
               </Button>
@@ -174,7 +192,11 @@ export function ModelDetailPage({
         </Tabs.List>
       </Tabs>
 
-      {children}
+      {checkProject && project.isLoading
+        ? <Center p="xl"><Loader /></Center>
+        : showNotice
+          ? <PresetDownloadNotice onDownload={openDownloadGuide} />
+          : children}
       {commandDialog.payload && (
         <ModelCommandDrawer
           opened={commandDialog.opened}
