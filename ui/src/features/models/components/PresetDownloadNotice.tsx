@@ -1,26 +1,17 @@
 import {
   Button, Group, Paper, Stack, Text, rem,
 } from '@mantine/core'
-import { SyncJobStatus } from '@matrixhub/api-ts/v1alpha1/sync_policy.pb'
 import { IconDownload, IconInfoCircle } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 
-import { isModelDownloadActive } from '@/features/models/models.query'
-
-import type { PresetDownload } from '@matrixhub/api-ts/v1alpha1/model.pb'
-
 interface PresetDownloadNoticeProps {
-  download: PresetDownload
   onDownload: () => void
 }
 
 export function PresetDownloadNotice({
-  download, onDownload,
+  onDownload,
 }: PresetDownloadNoticeProps) {
   const { t } = useTranslation()
-  const active = isModelDownloadActive(download.jobStatus)
-  const failed = download.jobStatus === SyncJobStatus.SYNC_JOB_STATUS_FAILED
-    || download.jobStatus === SyncJobStatus.SYNC_JOB_STATUS_STOPPED
 
   return (
     <Paper
@@ -44,14 +35,10 @@ export function PresetDownloadNotice({
           />
           <Stack gap={6} role="status">
             <Text size="sm" fw={600} lh={rem(20)} c="var(--mantine-primary-color-light-color)">
-              {t(active ? 'model.detail.presetDownload.inProgress' : 'model.detail.presetDownload.title')}
+              {t('model.detail.downloadNotice.title')}
             </Text>
             <Text size="sm" lh={rem(20)}>
-              {t(failed
-                ? 'model.detail.presetDownload.failed'
-                : active
-                  ? 'model.detail.presetDownload.wait'
-                  : 'model.detail.presetDownload.description')}
+              {t('model.detail.downloadNotice.description')}
             </Text>
           </Stack>
         </Group>

@@ -12,10 +12,8 @@ package mocks
 import (
 	context "context"
 	reflect "reflect"
-	time "time"
 
 	preset "github.com/matrixhub-ai/matrixhub/internal/domain/preset"
-	syncjob "github.com/matrixhub-ai/matrixhub/internal/domain/syncjob"
 	gomock "go.uber.org/mock/gomock"
 )
 
@@ -41,21 +39,6 @@ func NewMockIPresetRepo(ctrl *gomock.Controller) *MockIPresetRepo {
 // EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockIPresetRepo) EXPECT() *MockIPresetRepoMockRecorder {
 	return m.recorder
-}
-
-// LatestCacheJobStatus mocks base method.
-func (m *MockIPresetRepo) LatestCacheJobStatus(ctx context.Context, project, name string, since time.Time) (syncjob.SyncJobStatus, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "LatestCacheJobStatus", ctx, project, name, since)
-	ret0, _ := ret[0].(syncjob.SyncJobStatus)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// LatestCacheJobStatus indicates an expected call of LatestCacheJobStatus.
-func (mr *MockIPresetRepoMockRecorder) LatestCacheJobStatus(ctx, project, name, since any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LatestCacheJobStatus", reflect.TypeOf((*MockIPresetRepo)(nil).LatestCacheJobStatus), ctx, project, name, since)
 }
 
 // SeedIfEmpty mocks base method.

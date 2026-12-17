@@ -14,12 +14,7 @@
 
 package preset
 
-import (
-	"context"
-	"time"
-
-	"github.com/matrixhub-ai/matrixhub/internal/domain/syncjob"
-)
+import "context"
 
 type RegistrySpec struct {
 	ID          int
@@ -253,5 +248,4 @@ type IPresetRepo interface {
 	// SeedIfEmpty atomically inserts all presets only if registries and projects
 	// are both empty. A concurrent seed's primary-key conflict is a no-op.
 	SeedIfEmpty(ctx context.Context, manifest *Manifest) (applied bool, err error)
-	LatestCacheJobStatus(ctx context.Context, project, name string, since time.Time) (syncjob.SyncJobStatus, error)
 }

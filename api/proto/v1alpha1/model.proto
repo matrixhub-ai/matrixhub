@@ -222,8 +222,6 @@ message Model {
   string parameter_count = 12;
   bool   popular = 13;
   string synced_at = 14;
-  // Set on model detail while a preset has only its initial repository.
-  PresetDownload preset_download = 15;
 }
 
 message CloneUrls {
@@ -307,9 +305,4 @@ message ModelCacheJob {
   string revision = 3;
   int64 created_timestamp = 4;
   int64 completed_timestamp = 5;
-}
-
-message PresetDownload {
-  // Unspecified until a cache job has been submitted.
-  SyncJobStatus job_status = 1;
 }

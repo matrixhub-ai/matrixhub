@@ -103,7 +103,6 @@ var _ = Describe("Preset initialization", Label("preset"), func() {
 				detail, _, err := tools.GetV1alpha1ModelsApi().ModelsGetModel(ctx, projectName, spec.Name)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(detail.ReadmeContent).To(BeEmpty())
-				Expect(detail.PresetDownload).NotTo(BeNil())
 			}
 		}
 	})

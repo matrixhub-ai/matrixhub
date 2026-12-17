@@ -6,9 +6,9 @@ import {
   Models,
 } from '@matrixhub/api-ts/v1alpha1/model.pb'
 import { ProjectPermissionFilter, Projects } from '@matrixhub/api-ts/v1alpha1/project.pb'
-import { SyncJobStatus } from '@matrixhub/api-ts/v1alpha1/sync_policy.pb'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 
+import { needsModelTreeCheck } from '@/features/models/modelDownload'
 import { DEFAULT_PAGE_SIZE } from '@/utils/constants.ts'
 
 import type { ModelsCatalogSearch } from '@/routes/(auth)/(app)/models'
@@ -116,15 +116,10 @@ export function catalogModelsQueryOptions(
   })
 }
 
-export function isModelDownloadActive(status?: SyncJobStatus) {
-  return status === SyncJobStatus.SYNC_JOB_STATUS_PENDING || status === SyncJobStatus.SYNC_JOB_STATUS_RUNNING
-}
-
 export function modelQueryOptions(projectId: string, modelName: string) {
   return queryOptions({
     queryKey: modelKeys.detail(projectId, modelName),
-    refetchInterval: query => isModelDownloadActive(query.state.data?.presetDownload?.jobStatus) ? 3000 : false,
-    refetchOnWindowFocus: query => query.state.data?.presetDownload ? 'always' : false,
+    refetchOnWindowFocus: query => query.state.data && needsModelTreeCheck(query.state.data) ? 'always' : false,
     queryFn: () => Models.GetModel({
       project: projectId,
       name: modelName,

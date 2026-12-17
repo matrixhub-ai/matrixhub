@@ -31,6 +31,7 @@ import (
 	"github.com/matrixhub-ai/matrixhub/internal/domain/project"
 	projectmocks "github.com/matrixhub-ai/matrixhub/internal/domain/project/mocks"
 	"github.com/matrixhub-ai/matrixhub/internal/infra/config"
+	"github.com/matrixhub-ai/matrixhub/internal/repo"
 )
 
 func TestInitGitStorageDoesNotRegisterMetadataPostReceiveHook(t *testing.T) {
@@ -49,9 +50,16 @@ func TestInitGitStorageDoesNotRegisterMetadataPostReceiveHook(t *testing.T) {
 
 func TestInitPresetsSkipsDisabledPresets(t *testing.T) {
 	ctrl := gomock.NewController(t)
-	server := &APIServer{services: &Services{Preset: preset.NewService(false, preset.DefaultManifest(),
-		presetmocks.NewMockIPresetRepo(ctrl), projectmocks.NewMockIProjectRepo(ctrl),
-		modelmocks.NewMockIModelRepo(ctrl), gitmocks.NewMockIGitRepo(ctrl))}}
+	disabled := false
+	server := &APIServer{
+		config: &config.Config{Presets: config.PresetsConfig{Enabled: &disabled}},
+		repos: &repo.Repos{
+			Preset:  presetmocks.NewMockIPresetRepo(ctrl),
+			Project: projectmocks.NewMockIProjectRepo(ctrl),
+			Model:   modelmocks.NewMockIModelRepo(ctrl),
+			Git:     gitmocks.NewMockIGitRepo(ctrl),
+		},
+	}
 
 	// No expectations are registered, so any repository access fails the test.
 	server.initPresets()
@@ -89,7 +97,12 @@ func TestInitPresetsWaitsForRepositoryReconciliation(t *testing.T) {
 			return nil
 		}).Times(len(manifest.Models))
 
-	server := &APIServer{services: &Services{Preset: preset.NewService(true, manifest, presetRepo, projectRepo, modelRepo, gitRepo)}}
+	server := &APIServer{
+		config: &config.Config{},
+		repos: &repo.Repos{
+			Preset: presetRepo, Project: projectRepo, Model: modelRepo, Git: gitRepo,
+		},
+	}
 	initialized := make(chan struct{})
 	go func() {
 		server.initPresets()

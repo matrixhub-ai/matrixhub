@@ -30,12 +30,9 @@
     "tree": "Model Files",
     "setting": "Settings",
     "history": "Commit History",
-    "presetDownload": {
+    "downloadNotice": {
       "title": "Model files have not been downloaded",
-      "description": "This environment includes the model metadata. The first download of the model files may take some time.",
-      "inProgress": "Downloading model files",
-      "wait": "This page will update when the repository is ready.",
-      "failed": "The previous download did not finish. Please try again."
+      "description": "This environment includes the model metadata. The first download of the model files may take some time."
     },
     "useModel": {
       "title": "Use This Model with {{engine}}",

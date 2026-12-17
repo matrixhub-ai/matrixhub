@@ -30,12 +30,9 @@
     "tree": "模型文件",
     "setting": "模型设置",
     "history": "{{count}} 条提交",
-    "presetDownload": {
+    "downloadNotice": {
       "title": "模型文件尚未下载",
-      "description": "当前环境已预置该模型的信息，但模型文件尚未下载，首次下载可能需要较长时间。",
-      "inProgress": "正在下载模型文件",
-      "wait": "拉取完成后，此页会自动更新。",
-      "failed": "上次下载未完成，请重试。"
+      "description": "当前环境已预置该模型的信息，但模型文件尚未下载，首次下载可能需要较长时间。"
     },
     "useModel": {
       "title": "使用 {{engine}} 模型",

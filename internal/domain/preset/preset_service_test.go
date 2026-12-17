@@ -25,7 +25,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/matrixhub-ai/matrixhub/internal/domain/git"
 	gitmocks "github.com/matrixhub-ai/matrixhub/internal/domain/git/mocks"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/model"
 	modelmocks "github.com/matrixhub-ai/matrixhub/internal/domain/model/mocks"
@@ -33,7 +32,6 @@ import (
 	presetmocks "github.com/matrixhub-ai/matrixhub/internal/domain/preset/mocks"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/project"
 	projectmocks "github.com/matrixhub-ai/matrixhub/internal/domain/project/mocks"
-	"github.com/matrixhub-ai/matrixhub/internal/domain/syncjob"
 )
 
 func TestApplyIsBestEffort(t *testing.T) {
@@ -216,58 +214,4 @@ func TestReconcileDropsJobsReceivedAfterCancellation(t *testing.T) {
 		require.FailNow(t, "reconciliation did not stop after cancellation")
 	}
 	require.ErrorIs(t, ctx.Err(), context.Canceled)
-}
-
-func TestPendingDownloadDistinguishesPresetFromPulledFiles(t *testing.T) {
-	ctx := context.Background()
-	manifest := preset.DefaultManifest()
-	spec := manifest.Models[0]
-	initial := &model.Model{ProjectName: spec.Project, Name: spec.Name, Size: spec.Size, DefaultBranch: "main"}
-	for _, tc := range []struct {
-		name       string
-		job        syncjob.SyncJobStatus
-		files      []*git.TreeEntry
-		wantNotice bool
-	}{
-		{name: "initial repository", files: []*git.TreeEntry{{Name: ".gitattributes"}}, wantNotice: true},
-		{name: "previously pulled without a README or sync timestamp", files: []*git.TreeEntry{{Name: "weights.bin"}}},
-		{name: "cache job pending", job: syncjob.SyncJobStatusPending, wantNotice: true},
-		{name: "cache job failed", job: syncjob.SyncJobStatusFailed, wantNotice: true},
-		{name: "cache job succeeded", job: syncjob.SyncJobStatusSucceeded},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			ctrl := gomock.NewController(t)
-			jobs := presetmocks.NewMockIPresetRepo(ctrl)
-			projects := projectmocks.NewMockIProjectRepo(ctrl)
-			repos := gitmocks.NewMockIGitRepo(ctrl)
-			registryID := 1
-			projects.EXPECT().GetProjectByName(ctx, spec.Project).Return(&project.Project{RegistryID: &registryID}, nil)
-			jobs.EXPECT().LatestCacheJobStatus(ctx, spec.Project, spec.Name, initial.CreatedAt).Return(tc.job, nil)
-			if tc.job == syncjob.SyncJobStatusUnspecified || tc.job == syncjob.SyncJobStatusFailed {
-				repos.EXPECT().RepositoryExists(ctx, "models", spec.Project, spec.Name).Return(tc.files != nil, nil)
-				if tc.files != nil {
-					repos.EXPECT().GetTree(ctx, "models", spec.Project, spec.Name, "main", "").Return(tc.files, nil)
-				}
-			}
-			got, err := preset.NewService(true, manifest, jobs, projects, nil, repos).PendingDownload(ctx, initial)
-			require.NoError(t, err)
-			if tc.wantNotice {
-				require.NotNil(t, got)
-				require.Equal(t, tc.job, *got)
-			} else {
-				require.Nil(t, got)
-			}
-		})
-	}
-
-	now := time.Now()
-	for _, m := range []*model.Model{
-		{ProjectName: spec.Project, Name: spec.Name, Size: spec.Size, SyncedAt: &now},
-		{ProjectName: spec.Project, Name: "user-model", Size: spec.Size, IsPopular: true},
-		{ProjectName: spec.Project, Name: spec.Name},
-	} {
-		got, err := preset.NewService(true, manifest, nil, nil, nil, nil).PendingDownload(ctx, m)
-		require.NoError(t, err)
-		require.Nil(t, got)
-	}
 }

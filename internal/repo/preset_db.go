@@ -18,7 +18,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"gorm.io/gorm"
 
@@ -27,7 +26,6 @@ import (
 	"github.com/matrixhub-ai/matrixhub/internal/domain/project"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/registry"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/role"
-	"github.com/matrixhub-ai/matrixhub/internal/domain/syncjob"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/user"
 	"github.com/matrixhub-ai/matrixhub/internal/infra/log"
 )
@@ -142,14 +140,4 @@ func (r *presetDB) SeedIfEmpty(ctx context.Context, manifest *preset.Manifest) (
 		return false, err
 	}
 	return applied, nil
-}
-
-// LatestCacheJobStatus excludes jobs for a previously deleted model of the same name.
-func (r *presetDB) LatestCacheJobStatus(ctx context.Context, project, name string, since time.Time) (syncjob.SyncJobStatus, error) {
-	var job syncjob.SyncJob
-	err := r.db.WithContext(ctx).Select("status").
-		Where("job_type = ? AND project_name = ? AND resource_name = ? AND created_at >= ?",
-			syncjob.JobTypeModelCache, project, name, since).
-		Order("id DESC").Limit(1).Find(&job).Error
-	return job.Status, err
 }

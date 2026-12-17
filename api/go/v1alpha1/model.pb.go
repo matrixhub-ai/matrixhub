@@ -1301,8 +1301,6 @@ type Model struct {
 	ParameterCount string                 `protobuf:"bytes,12,opt,name=parameter_count,json=parameterCount,proto3" json:"parameter_count,omitempty"`
 	Popular        bool                   `protobuf:"varint,13,opt,name=popular,proto3" json:"popular,omitempty"`
 	SyncedAt       string                 `protobuf:"bytes,14,opt,name=synced_at,json=syncedAt,proto3" json:"synced_at,omitempty"`
-	// Set on model detail while a preset has only its initial repository.
-	PresetDownload *PresetDownload `protobuf:"bytes,15,opt,name=preset_download,json=presetDownload,proto3" json:"preset_download,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1433,13 +1431,6 @@ func (x *Model) GetSyncedAt() string {
 		return x.SyncedAt
 	}
 	return ""
-}
-
-func (x *Model) GetPresetDownload() *PresetDownload {
-	if x != nil {
-		return x.PresetDownload
-	}
-	return nil
 }
 
 type CloneUrls struct {
@@ -2014,51 +2005,6 @@ func (x *ModelCacheJob) GetCompletedTimestamp() int64 {
 	return 0
 }
 
-type PresetDownload struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Unspecified until a cache job has been submitted.
-	JobStatus     SyncJobStatus `protobuf:"varint,1,opt,name=job_status,json=jobStatus,proto3,enum=matrixhub.v1alpha1.SyncJobStatus" json:"job_status,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PresetDownload) Reset() {
-	*x = PresetDownload{}
-	mi := &file_v1alpha1_model_proto_msgTypes[31]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PresetDownload) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PresetDownload) ProtoMessage() {}
-
-func (x *PresetDownload) ProtoReflect() protoreflect.Message {
-	mi := &file_v1alpha1_model_proto_msgTypes[31]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PresetDownload.ProtoReflect.Descriptor instead.
-func (*PresetDownload) Descriptor() ([]byte, []int) {
-	return file_v1alpha1_model_proto_rawDescGZIP(), []int{31}
-}
-
-func (x *PresetDownload) GetJobStatus() SyncJobStatus {
-	if x != nil {
-		return x.JobStatus
-	}
-	return SyncJobStatus_SYNC_JOB_STATUS_UNSPECIFIED
-}
-
 var File_v1alpha1_model_proto protoreflect.FileDescriptor
 
 const file_v1alpha1_model_proto_rawDesc = "" +
@@ -2138,7 +2084,7 @@ const file_v1alpha1_model_proto_rawDesc = "" +
 	"\aproject\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\aproject\x12>\n" +
 	"\x04name\x18\x02 \x01(\tB*\xfaB'r%\x10\x01Z\x06modelsZ\bdatasetsZ\x06spacesZ\aresolveR\x04name\x12\x1a\n" +
 	"\brevision\x18\x03 \x01(\tR\brevision\x12\x12\n" +
-	"\x04path\x18\x04 \x01(\tR\x04path\"\x9f\x04\n" +
+	"\x04path\x18\x04 \x01(\tR\x04path\"\xd2\x03\n" +
 	"\x05Model\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -2157,8 +2103,7 @@ const file_v1alpha1_model_proto_rawDesc = "" +
 	"\x04size\x18\v \x01(\tR\x04size\x12'\n" +
 	"\x0fparameter_count\x18\f \x01(\tR\x0eparameterCount\x12\x18\n" +
 	"\apopular\x18\r \x01(\bR\apopular\x12\x1b\n" +
-	"\tsynced_at\x18\x0e \x01(\tR\bsyncedAt\x12K\n" +
-	"\x0fpreset_download\x18\x0f \x01(\v2\".matrixhub.v1alpha1.PresetDownloadR\x0epresetDownload\"?\n" +
+	"\tsynced_at\x18\x0e \x01(\tR\bsyncedAt\"?\n" +
 	"\tCloneUrls\x12\x17\n" +
 	"\assh_url\x18\x01 \x01(\tR\x06sshUrl\x12\x19\n" +
 	"\bhttp_url\x18\x02 \x01(\tR\ahttpUrl\"\x1e\n" +
@@ -2203,10 +2148,7 @@ const file_v1alpha1_model_proto_rawDesc = "" +
 	"\x06status\x18\x02 \x01(\x0e2!.matrixhub.v1alpha1.SyncJobStatusR\x06status\x12\x1a\n" +
 	"\brevision\x18\x03 \x01(\tR\brevision\x12+\n" +
 	"\x11created_timestamp\x18\x04 \x01(\x03R\x10createdTimestamp\x12/\n" +
-	"\x13completed_timestamp\x18\x05 \x01(\x03R\x12completedTimestamp\"R\n" +
-	"\x0ePresetDownload\x12@\n" +
-	"\n" +
-	"job_status\x18\x01 \x01(\x0e2!.matrixhub.v1alpha1.SyncJobStatusR\tjobStatus*\x1d\n" +
+	"\x13completed_timestamp\x18\x05 \x01(\x03R\x12completedTimestamp*\x1d\n" +
 	"\bFileType\x12\a\n" +
 	"\x03DIR\x10\x00\x12\b\n" +
 	"\x04FILE\x10\x01*G\n" +
@@ -2246,7 +2188,7 @@ func file_v1alpha1_model_proto_rawDescGZIP() []byte {
 }
 
 var file_v1alpha1_model_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_v1alpha1_model_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_v1alpha1_model_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_v1alpha1_model_proto_goTypes = []any{
 	(FileType)(0),                        // 0: matrixhub.v1alpha1.FileType
 	(Category)(0),                        // 1: matrixhub.v1alpha1.Category
@@ -2281,63 +2223,60 @@ var file_v1alpha1_model_proto_goTypes = []any{
 	(*CacheModelRequest)(nil),            // 30: matrixhub.v1alpha1.CacheModelRequest
 	(*CacheModelResponse)(nil),           // 31: matrixhub.v1alpha1.CacheModelResponse
 	(*ModelCacheJob)(nil),                // 32: matrixhub.v1alpha1.ModelCacheJob
-	(*PresetDownload)(nil),               // 33: matrixhub.v1alpha1.PresetDownload
-	(*Pagination)(nil),                   // 34: matrixhub.v1alpha1.Pagination
-	(*wrapperspb.BoolValue)(nil),         // 35: google.protobuf.BoolValue
-	(SyncJobStatus)(0),                   // 36: matrixhub.v1alpha1.SyncJobStatus
+	(*Pagination)(nil),                   // 33: matrixhub.v1alpha1.Pagination
+	(*wrapperspb.BoolValue)(nil),         // 34: google.protobuf.BoolValue
+	(SyncJobStatus)(0),                   // 35: matrixhub.v1alpha1.SyncJobStatus
 }
 var file_v1alpha1_model_proto_depIdxs = []int32{
 	27, // 0: matrixhub.v1alpha1.ListModelTaskLabelsResponse.items:type_name -> matrixhub.v1alpha1.Label
 	27, // 1: matrixhub.v1alpha1.ListModelFrameLabelsResponse.items:type_name -> matrixhub.v1alpha1.Label
 	23, // 2: matrixhub.v1alpha1.ListModelsResponse.items:type_name -> matrixhub.v1alpha1.Model
-	34, // 3: matrixhub.v1alpha1.ListModelsResponse.pagination:type_name -> matrixhub.v1alpha1.Pagination
+	33, // 3: matrixhub.v1alpha1.ListModelsResponse.pagination:type_name -> matrixhub.v1alpha1.Pagination
 	15, // 4: matrixhub.v1alpha1.ListModelRevisionsResponse.items:type_name -> matrixhub.v1alpha1.Revisions
 	25, // 5: matrixhub.v1alpha1.Revisions.branches:type_name -> matrixhub.v1alpha1.Revision
 	25, // 6: matrixhub.v1alpha1.Revisions.tags:type_name -> matrixhub.v1alpha1.Revision
 	26, // 7: matrixhub.v1alpha1.ListModelCommitsResponse.items:type_name -> matrixhub.v1alpha1.Commit
-	34, // 8: matrixhub.v1alpha1.ListModelCommitsResponse.pagination:type_name -> matrixhub.v1alpha1.Pagination
+	33, // 8: matrixhub.v1alpha1.ListModelCommitsResponse.pagination:type_name -> matrixhub.v1alpha1.Pagination
 	0,  // 9: matrixhub.v1alpha1.File.type:type_name -> matrixhub.v1alpha1.FileType
 	26, // 10: matrixhub.v1alpha1.File.commit:type_name -> matrixhub.v1alpha1.Commit
 	20, // 11: matrixhub.v1alpha1.GetModelTreeResponse.items:type_name -> matrixhub.v1alpha1.File
 	24, // 12: matrixhub.v1alpha1.Model.clone_urls:type_name -> matrixhub.v1alpha1.CloneUrls
 	27, // 13: matrixhub.v1alpha1.Model.labels:type_name -> matrixhub.v1alpha1.Label
-	33, // 14: matrixhub.v1alpha1.Model.preset_download:type_name -> matrixhub.v1alpha1.PresetDownload
-	1,  // 15: matrixhub.v1alpha1.Label.category:type_name -> matrixhub.v1alpha1.Category
-	35, // 16: matrixhub.v1alpha1.UpdateModelSettingRequest.popular:type_name -> google.protobuf.BoolValue
-	32, // 17: matrixhub.v1alpha1.CacheModelResponse.job:type_name -> matrixhub.v1alpha1.ModelCacheJob
-	36, // 18: matrixhub.v1alpha1.ModelCacheJob.status:type_name -> matrixhub.v1alpha1.SyncJobStatus
-	36, // 19: matrixhub.v1alpha1.PresetDownload.job_status:type_name -> matrixhub.v1alpha1.SyncJobStatus
-	2,  // 20: matrixhub.v1alpha1.Models.ListModelTaskLabels:input_type -> matrixhub.v1alpha1.ListModelTaskLabelsRequest
-	4,  // 21: matrixhub.v1alpha1.Models.ListModelFrameLabels:input_type -> matrixhub.v1alpha1.ListModelFrameLabelsRequest
-	6,  // 22: matrixhub.v1alpha1.Models.ListModels:input_type -> matrixhub.v1alpha1.ListModelsRequest
-	8,  // 23: matrixhub.v1alpha1.Models.GetModel:input_type -> matrixhub.v1alpha1.GetModelRequest
-	9,  // 24: matrixhub.v1alpha1.Models.CreateModel:input_type -> matrixhub.v1alpha1.CreateModelRequest
-	11, // 25: matrixhub.v1alpha1.Models.DeleteModel:input_type -> matrixhub.v1alpha1.DeleteModelRequest
-	13, // 26: matrixhub.v1alpha1.Models.ListModelRevisions:input_type -> matrixhub.v1alpha1.ListModelRevisionsRequest
-	16, // 27: matrixhub.v1alpha1.Models.ListModelCommits:input_type -> matrixhub.v1alpha1.ListModelCommitsRequest
-	18, // 28: matrixhub.v1alpha1.Models.GetModelCommit:input_type -> matrixhub.v1alpha1.GetModelCommitRequest
-	19, // 29: matrixhub.v1alpha1.Models.GetModelTree:input_type -> matrixhub.v1alpha1.GetModelTreeRequest
-	22, // 30: matrixhub.v1alpha1.Models.GetModelBlob:input_type -> matrixhub.v1alpha1.GetModelBlobRequest
-	28, // 31: matrixhub.v1alpha1.Models.UpdateModelSetting:input_type -> matrixhub.v1alpha1.UpdateModelSettingRequest
-	30, // 32: matrixhub.v1alpha1.Models.CacheModel:input_type -> matrixhub.v1alpha1.CacheModelRequest
-	3,  // 33: matrixhub.v1alpha1.Models.ListModelTaskLabels:output_type -> matrixhub.v1alpha1.ListModelTaskLabelsResponse
-	5,  // 34: matrixhub.v1alpha1.Models.ListModelFrameLabels:output_type -> matrixhub.v1alpha1.ListModelFrameLabelsResponse
-	7,  // 35: matrixhub.v1alpha1.Models.ListModels:output_type -> matrixhub.v1alpha1.ListModelsResponse
-	23, // 36: matrixhub.v1alpha1.Models.GetModel:output_type -> matrixhub.v1alpha1.Model
-	10, // 37: matrixhub.v1alpha1.Models.CreateModel:output_type -> matrixhub.v1alpha1.CreateModelResponse
-	12, // 38: matrixhub.v1alpha1.Models.DeleteModel:output_type -> matrixhub.v1alpha1.DeleteModelResponse
-	14, // 39: matrixhub.v1alpha1.Models.ListModelRevisions:output_type -> matrixhub.v1alpha1.ListModelRevisionsResponse
-	17, // 40: matrixhub.v1alpha1.Models.ListModelCommits:output_type -> matrixhub.v1alpha1.ListModelCommitsResponse
-	26, // 41: matrixhub.v1alpha1.Models.GetModelCommit:output_type -> matrixhub.v1alpha1.Commit
-	21, // 42: matrixhub.v1alpha1.Models.GetModelTree:output_type -> matrixhub.v1alpha1.GetModelTreeResponse
-	20, // 43: matrixhub.v1alpha1.Models.GetModelBlob:output_type -> matrixhub.v1alpha1.File
-	29, // 44: matrixhub.v1alpha1.Models.UpdateModelSetting:output_type -> matrixhub.v1alpha1.UpdateModelSettingResponse
-	31, // 45: matrixhub.v1alpha1.Models.CacheModel:output_type -> matrixhub.v1alpha1.CacheModelResponse
-	33, // [33:46] is the sub-list for method output_type
-	20, // [20:33] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	1,  // 14: matrixhub.v1alpha1.Label.category:type_name -> matrixhub.v1alpha1.Category
+	34, // 15: matrixhub.v1alpha1.UpdateModelSettingRequest.popular:type_name -> google.protobuf.BoolValue
+	32, // 16: matrixhub.v1alpha1.CacheModelResponse.job:type_name -> matrixhub.v1alpha1.ModelCacheJob
+	35, // 17: matrixhub.v1alpha1.ModelCacheJob.status:type_name -> matrixhub.v1alpha1.SyncJobStatus
+	2,  // 18: matrixhub.v1alpha1.Models.ListModelTaskLabels:input_type -> matrixhub.v1alpha1.ListModelTaskLabelsRequest
+	4,  // 19: matrixhub.v1alpha1.Models.ListModelFrameLabels:input_type -> matrixhub.v1alpha1.ListModelFrameLabelsRequest
+	6,  // 20: matrixhub.v1alpha1.Models.ListModels:input_type -> matrixhub.v1alpha1.ListModelsRequest
+	8,  // 21: matrixhub.v1alpha1.Models.GetModel:input_type -> matrixhub.v1alpha1.GetModelRequest
+	9,  // 22: matrixhub.v1alpha1.Models.CreateModel:input_type -> matrixhub.v1alpha1.CreateModelRequest
+	11, // 23: matrixhub.v1alpha1.Models.DeleteModel:input_type -> matrixhub.v1alpha1.DeleteModelRequest
+	13, // 24: matrixhub.v1alpha1.Models.ListModelRevisions:input_type -> matrixhub.v1alpha1.ListModelRevisionsRequest
+	16, // 25: matrixhub.v1alpha1.Models.ListModelCommits:input_type -> matrixhub.v1alpha1.ListModelCommitsRequest
+	18, // 26: matrixhub.v1alpha1.Models.GetModelCommit:input_type -> matrixhub.v1alpha1.GetModelCommitRequest
+	19, // 27: matrixhub.v1alpha1.Models.GetModelTree:input_type -> matrixhub.v1alpha1.GetModelTreeRequest
+	22, // 28: matrixhub.v1alpha1.Models.GetModelBlob:input_type -> matrixhub.v1alpha1.GetModelBlobRequest
+	28, // 29: matrixhub.v1alpha1.Models.UpdateModelSetting:input_type -> matrixhub.v1alpha1.UpdateModelSettingRequest
+	30, // 30: matrixhub.v1alpha1.Models.CacheModel:input_type -> matrixhub.v1alpha1.CacheModelRequest
+	3,  // 31: matrixhub.v1alpha1.Models.ListModelTaskLabels:output_type -> matrixhub.v1alpha1.ListModelTaskLabelsResponse
+	5,  // 32: matrixhub.v1alpha1.Models.ListModelFrameLabels:output_type -> matrixhub.v1alpha1.ListModelFrameLabelsResponse
+	7,  // 33: matrixhub.v1alpha1.Models.ListModels:output_type -> matrixhub.v1alpha1.ListModelsResponse
+	23, // 34: matrixhub.v1alpha1.Models.GetModel:output_type -> matrixhub.v1alpha1.Model
+	10, // 35: matrixhub.v1alpha1.Models.CreateModel:output_type -> matrixhub.v1alpha1.CreateModelResponse
+	12, // 36: matrixhub.v1alpha1.Models.DeleteModel:output_type -> matrixhub.v1alpha1.DeleteModelResponse
+	14, // 37: matrixhub.v1alpha1.Models.ListModelRevisions:output_type -> matrixhub.v1alpha1.ListModelRevisionsResponse
+	17, // 38: matrixhub.v1alpha1.Models.ListModelCommits:output_type -> matrixhub.v1alpha1.ListModelCommitsResponse
+	26, // 39: matrixhub.v1alpha1.Models.GetModelCommit:output_type -> matrixhub.v1alpha1.Commit
+	21, // 40: matrixhub.v1alpha1.Models.GetModelTree:output_type -> matrixhub.v1alpha1.GetModelTreeResponse
+	20, // 41: matrixhub.v1alpha1.Models.GetModelBlob:output_type -> matrixhub.v1alpha1.File
+	29, // 42: matrixhub.v1alpha1.Models.UpdateModelSetting:output_type -> matrixhub.v1alpha1.UpdateModelSettingResponse
+	31, // 43: matrixhub.v1alpha1.Models.CacheModel:output_type -> matrixhub.v1alpha1.CacheModelResponse
+	31, // [31:44] is the sub-list for method output_type
+	18, // [18:31] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_v1alpha1_model_proto_init() }
@@ -2353,7 +2292,7 @@ func file_v1alpha1_model_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_v1alpha1_model_proto_rawDesc), len(file_v1alpha1_model_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   32,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -23,7 +23,4 @@ type V1alpha1Model struct {
 	Size string `json:"size,omitempty"`
 	ParameterCount string `json:"parameterCount,omitempty"`
 	Popular bool `json:"popular,omitempty"`
-	SyncedAt string `json:"syncedAt,omitempty"`
-	// Set on model detail while a preset has only its initial repository.
-	PresetDownload *V1alpha1PresetDownload `json:"presetDownload,omitempty"`
 }
