@@ -24,6 +24,7 @@ import (
 	"go.uber.org/mock/gomock"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"gorm.io/gorm"
 )
 
 func TestUpdateRegistryRejectsIncompletePut(t *testing.T) {
@@ -56,4 +57,48 @@ func TestDeleteRegistryReturnsFailedPreconditionWhenInUse(t *testing.T) {
 
 	require.Equal(t, codes.FailedPrecondition, status.Code(err))
 	require.Contains(t, status.Convert(err).Message(), "referenced")
+}
+
+func TestCreateRegistryRejectsDuplicateName(t *testing.T) {
+	repo := registrymocks.NewMockIRegistryRepo(gomock.NewController(t))
+	repo.EXPECT().GetRegistryByName(gomock.Any(), "hf-mirror").Return(&registry.Registry{ID: 1, Name: "hf-mirror"}, nil)
+
+	h := &RegistryHandler{registryRepo: repo}
+	_, err := h.CreateRegistry(t.Context(), &v1alpha1.CreateRegistryRequest{Name: "hf-mirror", Url: "https://huggingface.co"})
+
+	require.Equal(t, codes.AlreadyExists, status.Code(err))
+}
+
+func TestCreateRegistryAcceptsUnusedName(t *testing.T) {
+	repo := registrymocks.NewMockIRegistryRepo(gomock.NewController(t))
+	repo.EXPECT().GetRegistryByName(gomock.Any(), "hf-mirror").Return(nil, gorm.ErrRecordNotFound)
+	repo.EXPECT().CreateRegistry(gomock.Any(), gomock.Any()).Return(&registry.Registry{ID: 1, Name: "hf-mirror"}, nil)
+
+	h := &RegistryHandler{registryRepo: repo}
+	_, err := h.CreateRegistry(t.Context(), &v1alpha1.CreateRegistryRequest{Name: "hf-mirror", Url: "https://huggingface.co"})
+
+	require.NoError(t, err)
+}
+
+func TestUpdateRegistryRejectsRenameToUsedName(t *testing.T) {
+	repo := registrymocks.NewMockIRegistryRepo(gomock.NewController(t))
+	repo.EXPECT().GetRegistry(gomock.Any(), 7).Return(&registry.Registry{ID: 7, Name: "upstream-hf"}, nil)
+	repo.EXPECT().GetRegistryByName(gomock.Any(), "hf-mirror").Return(&registry.Registry{ID: 1, Name: "hf-mirror"}, nil)
+
+	h := &RegistryHandler{registryRepo: repo}
+	_, err := h.UpdateRegistry(t.Context(), &v1alpha1.UpdateRegistryRequest{Id: 7, Name: "hf-mirror", Url: "https://huggingface.co"})
+
+	require.Equal(t, codes.AlreadyExists, status.Code(err))
+}
+
+func TestUpdateRegistryKeepingNameSkipsDuplicateCheck(t *testing.T) {
+	repo := registrymocks.NewMockIRegistryRepo(gomock.NewController(t))
+	current := &registry.Registry{ID: 7, Name: "hf-mirror"}
+	repo.EXPECT().GetRegistry(gomock.Any(), 7).Return(current, nil).Times(2)
+	repo.EXPECT().UpdateRegistry(gomock.Any(), gomock.Any()).Return(nil)
+
+	h := &RegistryHandler{registryRepo: repo}
+	_, err := h.UpdateRegistry(t.Context(), &v1alpha1.UpdateRegistryRequest{Id: 7, Name: "hf-mirror", Url: "https://huggingface.co"})
+
+	require.NoError(t, err)
 }

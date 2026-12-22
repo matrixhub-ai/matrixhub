@@ -105,6 +105,10 @@ func (rh *RegistryHandler) CreateRegistry(ctx context.Context, request *registry
 		domainRegistry.SetCredential(registry.NewBasicCredential(b.Username, b.Password))
 	}
 
+	if err := rh.checkRegistryNameFree(ctx, request.Name, 0); err != nil {
+		return nil, err
+	}
+
 	created, err := rh.registryRepo.CreateRegistry(ctx, domainRegistry)
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
@@ -133,6 +137,21 @@ func (rh *RegistryHandler) UpdateRegistry(ctx context.Context, request *registry
 	if b := request.GetBasic(); b != nil {
 		domainRegistry.SetCredential(registry.NewBasicCredential(b.Username, b.Password))
 	}
+
+	current, err := rh.registryRepo.GetRegistry(ctx, int(request.Id))
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, status.Error(codes.NotFound, err.Error())
+		}
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	// Only check on rename, so registries that already share a name stay editable.
+	if current.Name != request.Name {
+		if err := rh.checkRegistryNameFree(ctx, request.Name, current.ID); err != nil {
+			return nil, err
+		}
+	}
+
 	if err := rh.registryRepo.UpdateRegistry(ctx, domainRegistry); err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
@@ -184,6 +203,21 @@ func (rh *RegistryHandler) PingRegistry(ctx context.Context, request *registryv1
 		return nil, status.Errorf(codes.Unavailable, "registry connectivity check failed with status code %d: %s", statusCode, statusText)
 	}
 	return &registryv1alpha1.PingRegistryResponse{}, nil
+}
+
+// checkRegistryNameFree returns a gRPC error if a registry other than id already uses name.
+func (rh *RegistryHandler) checkRegistryNameFree(ctx context.Context, name string, id int) error {
+	existing, err := rh.registryRepo.GetRegistryByName(ctx, name)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil
+	}
+	if err != nil {
+		return status.Error(codes.Internal, err.Error())
+	}
+	if existing.ID != id {
+		return status.Error(codes.AlreadyExists, "registry with this name already exists")
+	}
+	return nil
 }
 
 func convertDomainRegistryToAPIRegistry(d *registry.Registry) *registryv1alpha1.Registry {
