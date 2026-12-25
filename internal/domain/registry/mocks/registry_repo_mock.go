@@ -85,6 +85,21 @@ func (mr *MockIRegistryRepoMockRecorder) GetRegistry(ctx, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetRegistry", reflect.TypeOf((*MockIRegistryRepo)(nil).GetRegistry), ctx, id)
 }
 
+// GetRegistryByName mocks base method.
+func (m *MockIRegistryRepo) GetRegistryByName(ctx context.Context, name string) (*registry.Registry, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetRegistryByName", ctx, name)
+	ret0, _ := ret[0].(*registry.Registry)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetRegistryByName indicates an expected call of GetRegistryByName.
+func (mr *MockIRegistryRepoMockRecorder) GetRegistryByName(ctx, name any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetRegistryByName", reflect.TypeOf((*MockIRegistryRepo)(nil).GetRegistryByName), ctx, name)
+}
+
 // ListRegistries mocks base method.
 func (m *MockIRegistryRepo) ListRegistries(ctx context.Context, page, pageSize int, search string) ([]*registry.Registry, int64, error) {
 	m.ctrl.T.Helper()

@@ -56,6 +56,14 @@ func (r *RegistryRepo) GetRegistry(ctx context.Context, id int) (*registry.Regis
 	return &registry, nil
 }
 
+func (r *RegistryRepo) GetRegistryByName(ctx context.Context, name string) (*registry.Registry, error) {
+	var reg registry.Registry
+	if err := r.db.WithContext(ctx).Where("name = ?", name).First(&reg).Error; err != nil {
+		return nil, err
+	}
+	return &reg, nil
+}
+
 func (r *RegistryRepo) CreateRegistry(ctx context.Context, reg registry.Registry) (*registry.Registry, error) {
 	if err := r.db.WithContext(ctx).Create(&reg).Error; err != nil {
 		return nil, err

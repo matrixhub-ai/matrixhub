@@ -15,6 +15,7 @@
 package handler
 
 import (
+	"errors"
 	"testing"
 
 	v1alpha1 "github.com/matrixhub-ai/matrixhub/api/go/v1alpha1"
@@ -24,6 +25,7 @@ import (
 	"go.uber.org/mock/gomock"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"gorm.io/gorm"
 )
 
 func TestUpdateRegistryRejectsIncompletePut(t *testing.T) {
@@ -56,4 +58,93 @@ func TestDeleteRegistryReturnsFailedPreconditionWhenInUse(t *testing.T) {
 
 	require.Equal(t, codes.FailedPrecondition, status.Code(err))
 	require.Contains(t, status.Convert(err).Message(), "referenced")
+}
+
+func TestCreateRegistryRejectsDuplicateName(t *testing.T) {
+	repo := registrymocks.NewMockIRegistryRepo(gomock.NewController(t))
+	repo.EXPECT().GetRegistryByName(gomock.Any(), "hf-mirror").Return(&registry.Registry{ID: 1, Name: "hf-mirror"}, nil)
+
+	h := &RegistryHandler{registryRepo: repo}
+	_, err := h.CreateRegistry(t.Context(), &v1alpha1.CreateRegistryRequest{Name: "hf-mirror", Url: "https://huggingface.co"})
+
+	require.Equal(t, codes.AlreadyExists, status.Code(err))
+}
+
+func TestCreateRegistryAcceptsUnusedName(t *testing.T) {
+	repo := registrymocks.NewMockIRegistryRepo(gomock.NewController(t))
+	repo.EXPECT().GetRegistryByName(gomock.Any(), "hf-mirror").Return(nil, gorm.ErrRecordNotFound)
+	repo.EXPECT().CreateRegistry(gomock.Any(), gomock.Any()).Return(&registry.Registry{ID: 1, Name: "hf-mirror"}, nil)
+
+	h := &RegistryHandler{registryRepo: repo}
+	_, err := h.CreateRegistry(t.Context(), &v1alpha1.CreateRegistryRequest{Name: "hf-mirror", Url: "https://huggingface.co"})
+
+	require.NoError(t, err)
+}
+
+func TestUpdateRegistryRejectsRenameToUsedName(t *testing.T) {
+	repo := registrymocks.NewMockIRegistryRepo(gomock.NewController(t))
+	repo.EXPECT().GetRegistry(gomock.Any(), 7).Return(&registry.Registry{ID: 7, Name: "upstream-hf"}, nil)
+	repo.EXPECT().GetRegistryByName(gomock.Any(), "hf-mirror").Return(&registry.Registry{ID: 1, Name: "hf-mirror"}, nil)
+
+	h := &RegistryHandler{registryRepo: repo}
+	_, err := h.UpdateRegistry(t.Context(), &v1alpha1.UpdateRegistryRequest{Id: 7, Name: "hf-mirror", Url: "https://huggingface.co"})
+
+	require.Equal(t, codes.AlreadyExists, status.Code(err))
+}
+
+func TestUpdateRegistryKeepingNameSkipsDuplicateCheck(t *testing.T) {
+	repo := registrymocks.NewMockIRegistryRepo(gomock.NewController(t))
+	current := &registry.Registry{ID: 7, Name: "hf-mirror"}
+	repo.EXPECT().GetRegistry(gomock.Any(), 7).Return(current, nil).Times(2)
+	repo.EXPECT().UpdateRegistry(gomock.Any(), gomock.Any()).Return(nil)
+
+	h := &RegistryHandler{registryRepo: repo}
+	_, err := h.UpdateRegistry(t.Context(), &v1alpha1.UpdateRegistryRequest{Id: 7, Name: "hf-mirror", Url: "https://huggingface.co"})
+
+	require.NoError(t, err)
+}
+
+func TestCreateRegistryReturnsInternalWhenNameLookupFails(t *testing.T) {
+	repo := registrymocks.NewMockIRegistryRepo(gomock.NewController(t))
+	repo.EXPECT().GetRegistryByName(gomock.Any(), "hf-mirror").Return(nil, errors.New("database unavailable"))
+
+	h := &RegistryHandler{registryRepo: repo}
+	_, err := h.CreateRegistry(t.Context(), &v1alpha1.CreateRegistryRequest{Name: "hf-mirror", Url: "https://huggingface.co"})
+
+	require.Equal(t, codes.Internal, status.Code(err))
+}
+
+// A case-insensitive database collation finds the renamed registry itself.
+func TestUpdateRegistryAllowsRenameThatOnlyMatchesItself(t *testing.T) {
+	repo := registrymocks.NewMockIRegistryRepo(gomock.NewController(t))
+	current := &registry.Registry{ID: 7, Name: "hf-mirror"}
+	repo.EXPECT().GetRegistry(gomock.Any(), 7).Return(current, nil).Times(2)
+	repo.EXPECT().GetRegistryByName(gomock.Any(), "HF-Mirror").Return(current, nil)
+	repo.EXPECT().UpdateRegistry(gomock.Any(), gomock.Any()).Return(nil)
+
+	h := &RegistryHandler{registryRepo: repo}
+	_, err := h.UpdateRegistry(t.Context(), &v1alpha1.UpdateRegistryRequest{Id: 7, Name: "HF-Mirror", Url: "https://huggingface.co"})
+
+	require.NoError(t, err)
+}
+
+func TestUpdateRegistryMapsLookupErrors(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		err  error
+		want codes.Code
+	}{
+		{name: "unknown registry", err: gorm.ErrRecordNotFound, want: codes.NotFound},
+		{name: "database failure", err: errors.New("database unavailable"), want: codes.Internal},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			repo := registrymocks.NewMockIRegistryRepo(gomock.NewController(t))
+			repo.EXPECT().GetRegistry(gomock.Any(), 7).Return(nil, test.err)
+
+			h := &RegistryHandler{registryRepo: repo}
+			_, err := h.UpdateRegistry(t.Context(), &v1alpha1.UpdateRegistryRequest{Id: 7, Name: "hf-mirror", Url: "https://huggingface.co"})
+
+			require.Equal(t, test.want, status.Code(err))
+		})
+	}
 }

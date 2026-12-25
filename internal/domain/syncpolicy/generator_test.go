@@ -471,6 +471,9 @@ func (m *mockRegistryRepo) GetRegistry(ctx context.Context, id int) (*registry.R
 	}
 	return m.registry, nil
 }
+func (m *mockRegistryRepo) GetRegistryByName(ctx context.Context, name string) (*registry.Registry, error) {
+	return nil, nil
+}
 func (m *mockRegistryRepo) CreateRegistry(ctx context.Context, r registry.Registry) (*registry.Registry, error) {
 	return nil, nil
 }
