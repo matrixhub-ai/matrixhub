@@ -52,6 +52,7 @@ import (
 	"github.com/matrixhub-ai/matrixhub/internal/domain/cleanup"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/dataset"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/model"
+	"github.com/matrixhub-ai/matrixhub/internal/domain/preset"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/registrydiscovery"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/syncjob"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/syncpolicy"
@@ -153,8 +154,20 @@ func NewAPIServer(config *config.Config) *APIServer {
 
 	server.httpServer.Handler = server.initBackends(server.httpServer.Handler)
 	server.registerRoutersAndHandlers()
+	server.initPresets()
 
 	return server
+}
+
+func (server *APIServer) initPresets() {
+	if !server.config.Presets.IsEnabled() {
+		return
+	}
+	service := preset.NewService(true, preset.DefaultManifest(), server.repos.Preset,
+		server.repos.Project, server.repos.Model, server.repos.Git)
+	ctx := context.Background()
+	service.Apply(ctx)
+	service.Reconcile(ctx)
 }
 
 type gitHooks struct {
@@ -182,7 +195,28 @@ func (server *APIServer) initGitHooks() {
 		return false, nil
 	}
 
+	// Refresh database metadata (README, size, labels) after repository content
+	// changed. Metadata lives in the database, so without this a pushed or
+	// mirrored repository shows up with an empty description and zero size.
+	// Failures must not abort the push or the mirror sync, so they are logged only.
 	postReceiveHookFunc := func(ctx context.Context, repoName string, updates []receive.RefUpdate) error {
+		repoType, project, name, ok := utils.ParseFromRepoName(repoName)
+		if !ok {
+			return nil
+		}
+
+		var err error
+		switch repoType {
+		case "models":
+			err = server.services.Model.SyncMetadata(ctx, project, name)
+		case "datasets":
+			err = server.services.Dataset.SyncMetadata(ctx, project, name)
+		default:
+			return nil
+		}
+		if err != nil {
+			log.Warnw("sync metadata after receive failed", "repo", repoName, "error", err)
+		}
 		return nil
 	}
 
@@ -257,14 +291,12 @@ func (server *APIServer) initGitStorage() {
 	mirrorDestinationFunc := server.gitHooks.mirrorDestinationFunc
 	mirrorRefFilterFunc := server.gitHooks.mirrorRefFilterFunc
 	preReceiveHookFunc := server.gitHooks.preReceiveHookFunc
-	postReceiveHookFunc := server.gitHooks.postReceiveHookFunc
 
 	sharedMirror := mirror.NewMirror(
 		mirror.WithMirrorSourceFunc(mirrorSourceFunc),
 		mirror.WithMirrorDestinationFunc(mirrorDestinationFunc),
 		mirror.WithMirrorRefFilterFunc(mirrorRefFilterFunc),
 		mirror.WithPreReceiveHookFunc(preReceiveHookFunc),
-		mirror.WithPostReceiveHookFunc(postReceiveHookFunc),
 		mirror.WithLFSStorage(lfsStorage),
 		mirror.WithPushXET(true),
 		mirror.WithPullXET(false),
@@ -422,7 +454,10 @@ func (server *APIServer) initHandlersServicesRepos() {
 		repos.Registry,
 		repos.Project,
 		repos.Model,
+		repos.Dataset,
 		repos.Git,
+		modelService,
+		datasetService,
 		logStore,
 	)
 
@@ -431,7 +466,12 @@ func (server *APIServer) initHandlersServicesRepos() {
 		registrydiscovery.ProviderHuggingFace: hfdiscovery.New(),
 		registrydiscovery.ProviderMatrixHub:   mhdiscovery.New(),
 	}
-	jobGenerator := syncpolicy.NewSyncJobGenerator(repos.Registry, discoveries)
+	jobGenerator := syncpolicy.NewSyncJobGenerator(
+		repos.Registry,
+		discoveries,
+		syncpolicy.LocalResourceSource{ResourceType: "model", Repo: repos.Model},
+		syncpolicy.LocalResourceSource{ResourceType: "dataset", Repo: repos.Dataset},
+	)
 	syncPolicyService := syncpolicy.NewSyncPolicyService(
 		repos.SyncPolicy,
 		repos.SyncTask,
@@ -448,6 +488,12 @@ func (server *APIServer) initHandlersServicesRepos() {
 	if server.config.JobServer != nil && server.config.JobServer.Enabled {
 		jc := *server.config.JobServer
 		server.jobServer = jobserver.New(&jc, syncPolicyService, syncJobService, logStore, canc)
+		if notifier, ok := syncPolicyService.(interface{ SetOnTaskCreated(func(int) bool) }); ok {
+			notifier.SetOnTaskCreated(server.jobServer.TriggerSyncTask)
+		}
+		if notifier, ok := syncJobService.(interface{ SetOnJobCreated(func(int) bool) }); ok {
+			notifier.SetOnJobCreated(server.jobServer.TriggerSyncJob)
+		}
 	}
 
 	server.services = &Services{
@@ -465,7 +511,7 @@ func (server *APIServer) initHandlersServicesRepos() {
 		handler.NewCurrentUserHandler(repos.User, repos.AccessToken, repos.SSHKey),
 		handler.NewUserHandler(repos.User, authzService),
 		handler.NewDatasetHandler(datasetService),
-		handler.NewModelHandler(modelService, authzService),
+		handler.NewModelHandler(modelService, authzService, syncJobService),
 		handler.NewSyncPolicyHandler(syncPolicyService, syncJobService, repos.Registry, logStore, canc),
 		handler.NewCleanupHandler(cleanupService),
 		handler.NewRoleHandler(),
@@ -489,6 +535,7 @@ func (server *APIServer) registerRoutersAndHandlers() {
 	staticDir := server.config.UI.StaticDir
 	if staticDir != "" {
 		server.engine.Static("/assets", filepath.Join(staticDir, "assets"))
+		server.engine.StaticFile("/favicon.ico", filepath.Join(staticDir, "favicon.ico"))
 	}
 
 	// SPA fallback - serve index.html for all non-API routes

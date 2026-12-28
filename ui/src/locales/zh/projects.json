@@ -1,5 +1,6 @@
 {
   "detail": {
+    "proxyBadge": "代理项目",
     "tabs": {
       "models": "模型仓库",
       "datasets": "数据集",
@@ -12,6 +13,25 @@
       "sortFieldDownloads": "下载量",
       "create": "创建模型",
       "loadFailed": "模型列表加载失败，请稍后重试。"
+    },
+    "proxyDownload": {
+      "title": "下载模型",
+      "guideTitle": "代理项目如何下载模型",
+      "guideDescription": "代理项目无需手动创建模型，下载模型后刷新页面将自动生成模型卡片。",
+      "quickDownload": "快速下载",
+      "drawerNotice": "代理项目无需创建模型，输入上游模型名称，即可直接获取下载命令。",
+      "steps": {
+        "modelName": "输入上游模型名称",
+        "command": "复制并执行下载命令",
+        "completion": "下载完成后刷新列表"
+      },
+      "modelNameLabel": "上游模型名称",
+      "modelNamePlaceholder": "例如：Qwen0.6B",
+      "modelNameHelper": "输入上游模型名称即可生成下载命令",
+      "commandPlaceholder": "<模型名称>",
+      "completionNotice": "执行命令后，模型将从已配置的目标仓库下载。下载完成后请刷新模型列表。",
+      "viewDocs": "查看下载说明",
+      "acknowledge": "知道了"
     },
     "settingsPage": {
       "projectType": "项目类型",
@@ -74,6 +94,11 @@
     "private": "私有",
     "public": "公开"
   },
+  "typeHint": {
+    "public": "公开：任何人都可以查看项目中的模型和数据集，并下载使用。",
+    "private": "私有：只有拥有访问权限的用户可以查看项目中的模型和数据集，并下载使用。",
+    "permission": "权限说明：上传或设置模型、数据集需要相应权限，详细规则请查看<0>权限说明文档</0>。"
+  },
   "modelCount": "模型数",
   "datasetCount": "数据集",
   "title": "项目管理",
@@ -113,6 +138,11 @@
     "registryLabel": "上游仓库",
     "organizationLabel": "Organization / 用户名",
     "organizationPlaceholder": "例如：Qwen",
+    "createRegistry": "创建目标仓库",
+    "emptyRegistryHint": "暂无可用目标仓库，请先创建仓库，<0>去创建目标仓库</0>",
+    "registryPlaceholder": "https://huggingface.co",
+    "registryEmptyOption": "暂无数据",
+    "refreshRegistries": "刷新仓库列表",
     "createFailed": "项目创建失败"
   },
   "deleteModal": {

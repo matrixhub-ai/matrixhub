@@ -23,6 +23,7 @@ import (
 	"github.com/matrixhub-ai/matrixhub/internal/domain/dataset"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/git"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/model"
+	"github.com/matrixhub-ai/matrixhub/internal/domain/preset"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/project"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/registry"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/robot"
@@ -53,6 +54,7 @@ type Repos struct {
 	SyncJob     syncjob.ISyncJobRepo
 	Authz       authz.IAuthzProjectRepo
 	Robot       robot.IRobotRepo
+	Preset      preset.IPresetRepo
 }
 
 func NewRepos(conf *config.Config, gitStorage *gitstorage.Storage, gitMirror *mirror.Mirror) *Repos {
@@ -70,7 +72,13 @@ func NewRepos(conf *config.Config, gitStorage *gitstorage.Storage, gitMirror *mi
 
 	repos.Project = NewProjectDBRepo(repos.DB)
 	repos.User = NewUserRepo(repos.DB)
-	repos.Session = NewSessionRepository(repos.DB, conf)
+	repos.Session, err = NewSessionRepository(repos.DB, conf)
+	if err != nil {
+		if sqlDB, closeErr := repos.DB.DB(); closeErr == nil {
+			_ = sqlDB.Close()
+		}
+		log.Fatalw("create session repository failed", "error", err)
+	}
 	repos.AccessToken = NewAccessTokenRepo(repos.DB)
 	repos.SSHKey = NewSSHKeyRepo(repos.DB)
 	repos.Model = NewModelDB(repos.DB)
@@ -83,11 +91,16 @@ func NewRepos(conf *config.Config, gitStorage *gitstorage.Storage, gitMirror *mi
 	repos.SyncJob = NewSyncJobDB(repos.DB)
 	repos.Authz = NewAuthzDBRepo(repos.DB)
 	repos.Robot = NewRobotRepo(repos.DB)
+	repos.Preset = NewPresetDB(repos.DB)
 
 	return repos
 }
 
 func (r *Repos) Close() error {
+	if session, ok := r.Session.(interface{ Close() }); ok {
+		session.Close()
+	}
+
 	dbConn, err := r.DB.DB()
 	if err != nil {
 		return err

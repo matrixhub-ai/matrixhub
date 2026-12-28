@@ -39,9 +39,18 @@ type Config struct {
 
 	Database db.Config     `yaml:"database" validate:"required"`
 	Session  SessionConfig `yaml:"session"`
+	Presets  PresetsConfig `yaml:"presets"`
 
 	// JobServer runs delayed sync (and future kinds). If nil, jobserver is disabled.
 	JobServer *JobServerConfig `yaml:"jobServer"`
+}
+
+type PresetsConfig struct {
+	Enabled *bool `yaml:"enabled"`
+}
+
+func (c PresetsConfig) IsEnabled() bool {
+	return c.Enabled == nil || *c.Enabled
 }
 
 // JobServerConfig is the top-level jobserver configuration (YAML key `jobServer`).
@@ -154,13 +163,20 @@ func Init(configPath, sqlPath string) (*Config, error) {
 		return nil, fmt.Errorf("failed to unmarshal config: %w", err)
 	}
 
-	if cfg.Database.DSN == "" {
-		log.Warn("failed to find matrixhub dsn from env or config")
-	}
-
 	if cfg.DataDir == "" {
 		log.Warn("dataDir is not set, using default ./data")
 		cfg.DataDir = "./data"
+	}
+
+	if cfg.Database.Driver == db.DriverSQLite && cfg.Database.DSN == "" {
+		sqliteDSN, err := db.DefaultSQLiteDSN(cfg.DataDir)
+		if err != nil {
+			return nil, err
+		}
+		cfg.Database.DSN = sqliteDSN
+	}
+	if cfg.Database.DSN == "" {
+		log.Warn("failed to find matrixhub dsn from env or config")
 	}
 
 	if cfg.Session.PersistentSessionLifetime == 0 {

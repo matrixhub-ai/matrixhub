@@ -96,8 +96,14 @@ func (s *ModelService) CreateModel(ctx context.Context, project, name string) (*
 		return nil, errors.New("model already exists")
 	}
 
-	if err := s.gitRepo.CreateRepository(ctx, "models", project, name); err != nil {
+	repositoryExists, err := s.gitRepo.RepositoryExists(ctx, "models", project, name)
+	if err != nil {
 		return nil, err
+	}
+	if !repositoryExists {
+		if err := s.gitRepo.CreateRepository(ctx, "models", project, name); err != nil {
+			return nil, err
+		}
 	}
 
 	return s.createModelRecord(ctx, project, name)
@@ -329,12 +335,10 @@ func (s *ModelService) SyncMetadata(ctx context.Context, project, name string) e
 		return fmt.Errorf("failed to analyze metadata: %w", err)
 	}
 
-	update := &MetadataUpdate{ReadmeContent: &metadata.ReadmeContent}
-	if metadata.Size > 0 {
-		update.Size = &metadata.Size
-	}
-	if metadata.ParameterCount > 0 {
-		update.ParameterCount = &metadata.ParameterCount
+	update := &MetadataUpdate{
+		ReadmeContent:  &metadata.ReadmeContent,
+		Size:           &metadata.Size,
+		ParameterCount: &metadata.ParameterCount,
 	}
 	if err := s.modelRepo.UpdateMetadata(ctx, m.ID, update); err != nil {
 		return fmt.Errorf("failed to update model metadata: %w", err)

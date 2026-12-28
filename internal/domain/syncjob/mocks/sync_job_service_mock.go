@@ -58,6 +58,21 @@ func (mr *MockISyncJobServiceMockRecorder) ClaimPendingSyncJobs(ctx, nowMs any) 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ClaimPendingSyncJobs", reflect.TypeOf((*MockISyncJobService)(nil).ClaimPendingSyncJobs), ctx, nowMs)
 }
 
+// CreateModelCacheJob mocks base method.
+func (m *MockISyncJobService) CreateModelCacheJob(ctx context.Context, projectName, name, revision string) (*syncjob.SyncJob, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateModelCacheJob", ctx, projectName, name, revision)
+	ret0, _ := ret[0].(*syncjob.SyncJob)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CreateModelCacheJob indicates an expected call of CreateModelCacheJob.
+func (mr *MockISyncJobServiceMockRecorder) CreateModelCacheJob(ctx, projectName, name, revision any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateModelCacheJob", reflect.TypeOf((*MockISyncJobService)(nil).CreateModelCacheJob), ctx, projectName, name, revision)
+}
+
 // CreateSyncJob mocks base method.
 func (m *MockISyncJobService) CreateSyncJob(ctx context.Context, param *syncjob.SyncJob) error {
 	m.ctrl.T.Helper()
@@ -70,6 +85,20 @@ func (m *MockISyncJobService) CreateSyncJob(ctx context.Context, param *syncjob.
 func (mr *MockISyncJobServiceMockRecorder) CreateSyncJob(ctx, param any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateSyncJob", reflect.TypeOf((*MockISyncJobService)(nil).CreateSyncJob), ctx, param)
+}
+
+// CreateSyncJobs mocks base method.
+func (m *MockISyncJobService) CreateSyncJobs(ctx context.Context, params []*syncjob.SyncJob) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateSyncJobs", ctx, params)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CreateSyncJobs indicates an expected call of CreateSyncJobs.
+func (mr *MockISyncJobServiceMockRecorder) CreateSyncJobs(ctx, params any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateSyncJobs", reflect.TypeOf((*MockISyncJobService)(nil).CreateSyncJobs), ctx, params)
 }
 
 // ExecuteSyncJob mocks base method.
@@ -155,6 +184,44 @@ func (m *MockISyncJobService) UpdateSyncJob(ctx context.Context, param *syncjob.
 func (mr *MockISyncJobServiceMockRecorder) UpdateSyncJob(ctx, param any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateSyncJob", reflect.TypeOf((*MockISyncJobService)(nil).UpdateSyncJob), ctx, param)
+}
+
+// MockMetadataSyncer is a mock of MetadataSyncer interface.
+type MockMetadataSyncer struct {
+	ctrl     *gomock.Controller
+	recorder *MockMetadataSyncerMockRecorder
+	isgomock struct{}
+}
+
+// MockMetadataSyncerMockRecorder is the mock recorder for MockMetadataSyncer.
+type MockMetadataSyncerMockRecorder struct {
+	mock *MockMetadataSyncer
+}
+
+// NewMockMetadataSyncer creates a new mock instance.
+func NewMockMetadataSyncer(ctrl *gomock.Controller) *MockMetadataSyncer {
+	mock := &MockMetadataSyncer{ctrl: ctrl}
+	mock.recorder = &MockMetadataSyncerMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockMetadataSyncer) EXPECT() *MockMetadataSyncerMockRecorder {
+	return m.recorder
+}
+
+// SyncMetadata mocks base method.
+func (m *MockMetadataSyncer) SyncMetadata(ctx context.Context, project, name string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SyncMetadata", ctx, project, name)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SyncMetadata indicates an expected call of SyncMetadata.
+func (mr *MockMetadataSyncerMockRecorder) SyncMetadata(ctx, project, name any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SyncMetadata", reflect.TypeOf((*MockMetadataSyncer)(nil).SyncMetadata), ctx, project, name)
 }
 
 // MockLogStore is a mock of LogStore interface.
