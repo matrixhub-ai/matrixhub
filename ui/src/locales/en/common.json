@@ -7,8 +7,10 @@
   "noResults": "No results",
   "required": "Required",
   "confirm": "Confirm",
+  "gotIt": "Got it",
   "cancel": "Cancel",
   "colon": ": ",
+  "moreInfo": "More information",
   "backgroundRefreshFailed": "Background refresh failed",
   "operationFailed": "Operation failed",
   "fileTree": {

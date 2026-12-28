@@ -11,14 +11,19 @@ const config: Config = {
     v4: true,
   },
 
+  markdown: {
+    mermaid: true,
+  },
+
   url: 'https://matrixhub.ai',
   baseUrl: '/',
 
   organizationName: 'matrixhub-ai',
   projectName: 'matrixhub',
 
-  onBrokenLinks: 'warn',
-  onBrokenAnchors: 'warn',
+  onBrokenLinks: 'throw',
+  onBrokenAnchors: 'throw',
+  onBrokenMarkdownLinks: 'throw',
 
   i18n: {
     defaultLocale: 'en',
@@ -52,6 +57,8 @@ const config: Config = {
       } satisfies Preset.Options,
     ],
   ],
+
+  themes: ['@docusaurus/theme-mermaid'],
 
   themeConfig: {
     image: 'img/docusaurus-social-card.jpg',
@@ -109,6 +116,13 @@ const config: Config = {
     },
     footer: {
       style: 'dark',
+      logo: {
+        alt: 'Cloud Native Computing Foundation',
+        src: 'img/cncf-color-whitetext.svg',
+        href: 'https://www.cncf.io/',
+        width: 200,
+        height: 38,
+      },
       links: [
         {
           title: 'Product',
@@ -133,15 +147,26 @@ const config: Config = {
           items: [
             { label: 'GitHub', href: 'https://github.com/matrixhub-ai/matrixhub' },
             { label: 'Community', to: '/community' },
+            { label: 'Adoption', to: '/docs/adoption' },
             { label: 'Roadmap', to: '/roadmap' },
           ],
         },
       ],
-      copyright: `© ${new Date().getFullYear()} MatrixHub Open Source. Apache 2.0 Licensed.`,
+      copyright: `
+        <div>We are a Cloud Native Computing Foundation sandbox project.</div>
+        <div>Copyright MatrixHub a Series of LF Projects, LLC.</div>
+        <div>For website terms of use, trademark policy and other project policies please see <a href='https://lfprojects.org/policies/'>lfprojects.org/policies/</a>.</div>
+      `,
     },
     prism: {
       theme: prismThemes.github,
       darkTheme: prismThemes.dracula,
+    },
+    mermaid: {
+      theme: {
+        light: 'neutral',
+        dark: 'dark',
+      },
     },
   } satisfies Preset.ThemeConfig,
 };
