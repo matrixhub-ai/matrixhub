@@ -99,7 +99,11 @@ type RepoMetadataFiles struct {
 	ConfigJSON           []byte
 	SafetensorsIndexJSON []byte
 	SafetensorsFiles     map[string][]byte
-	Size                 int64
+	// SafetensorsSizes holds LFS pointer sizes for safetensors files whose
+	// headers could not be read. It lets the model domain fall back to a
+	// size-based estimate instead of reporting no parameter count at all.
+	SafetensorsSizes map[string]int64
+	Size             int64
 }
 
 // OrphanedRepo represents an orphaned Git repository on disk
@@ -138,10 +142,16 @@ type GitRepository struct {
 }
 
 // IGitRepo defines the repository interface for Git operations on models.
+//
+//go:generate go tool mockgen -source=git.go -destination=mocks/git_repo_mock.go -package=mocks
 type IGitRepo interface {
 	// CreateRepository initializes a Git repository.
 	// repoType: "models" or "datasets"
 	CreateRepository(ctx context.Context, repoType, project, name string) error
+
+	// RepositoryExists checks whether a Git repository exists on disk.
+	// repoType: "models" or "datasets"
+	RepositoryExists(ctx context.Context, repoType, project, name string) (bool, error)
 
 	// DeleteRepository removes the Git repository.
 	// repoType: "models" or "datasets"

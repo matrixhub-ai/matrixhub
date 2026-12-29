@@ -7,8 +7,10 @@
   "noResults": "No results",
   "required": "Required",
   "confirm": "Confirm",
+  "gotIt": "Got it",
   "cancel": "Cancel",
   "colon": ": ",
+  "moreInfo": "More information",
   "backgroundRefreshFailed": "Background refresh failed",
   "operationFailed": "Operation failed",
   "fileTree": {
@@ -44,5 +46,6 @@
     "nameStartChar": "Must start with a letter or digit",
     "nameInvalidChars": "Can only contain lowercase letters, digits, dots, underscores, and hyphens",
     "minNumber": "{{field}} must be greater than or equal to {{min}}"
-  }
+  },
+  "docs": "https://matrixhub.ai{{doc}}"
 }

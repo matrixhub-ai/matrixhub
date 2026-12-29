@@ -16,8 +16,12 @@ package registry
 
 import (
 	"context"
+	"errors"
 	"time"
 )
+
+// ErrInUse indicates that a registry is still referenced by another resource.
+var ErrInUse = errors.New("registry is still in use")
 
 type Registry struct {
 	ID             int `gorm:"primarykey"`
@@ -53,6 +57,7 @@ func (r *Registry) SetCredential(c ICredential) {
 	r.AuthInfo = c.String()
 }
 
+//go:generate go tool mockgen -source=registry.go -destination=mocks/registry_repo_mock.go -package=mocks
 type IRegistryRepo interface {
 	ListRegistries(ctx context.Context, page, pageSize int, search string) ([]*Registry, int64, error)
 	GetRegistry(ctx context.Context, id int) (*Registry, error)

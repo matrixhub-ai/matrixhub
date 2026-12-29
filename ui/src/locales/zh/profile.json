@@ -9,6 +9,8 @@
     "expireAt": "过期时间",
     "importedAt": "导入时间",
     "emptyTitle": "暂无 SSH 公钥数据",
+    "hint": "在导入 SSH 公钥前，你需要",
+    "generateHint": "生成 SSH 公钥",
     "create": {
       "button": "导入 SSH 公钥",
       "title": "导入 SSH 公钥",
@@ -48,7 +50,7 @@
     "ACCESS_TOKEN_STATUS_UNKNOWN": "未知"
   },
   "tokenPermanent": "永久",
-  "tokenHint": "访问密钥可用于访问开放 API 和持续发布，创建后即发布且仅在创建时显示一次。若忘记密钥信息，请重新创建。",
+  "tokenHint": "访问密钥用于 CLI 和 API 身份认证，可访问当前账号有权限的仓库。令牌仅显示一次，请妥善保存；如丢失或泄露，请删除后重新创建。",
   "deleteToken": "删除密钥",
   "deleteTokenConfirm": "确认删除密钥 {{name}} 吗？此操作不可撤销。",
   "tokenCreated": "密钥创建成功",

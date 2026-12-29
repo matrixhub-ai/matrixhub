@@ -234,7 +234,7 @@ func (h *Handler) handleService(w http.ResponseWriter, r *http.Request, service 
 }
 
 func (h *Handler) openRepo(ctx context.Context, repoPath string, ri repoInformation, service string) (*repository.Repository, error) {
-	if h.mirror == nil || service != repository.GitUploadPack {
+	if ri.RepoType != "models" || h.mirror == nil || service != repository.GitUploadPack {
 		return repository.Open(repoPath)
 	}
 	if err := h.modelService.CheckOrSyncFromRemote(ctx, ri.Namespace, ri.Name); err != nil {
