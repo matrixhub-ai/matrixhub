@@ -7,8 +7,8 @@ updates:
     schedule:
       interval: "weekly"
     labels:
-      - "dependencies"
-      - "automated"
+      - "kind/dependency"
+      - "release-note-none"
     open-pull-requests-limit: 5
     groups:
       all:
@@ -23,8 +23,8 @@ updates:
     schedule:
       interval: "weekly"
     labels:
-      - "dependencies"
-      - "automated"
+      - "kind/dependency"
+      - "release-note-none"
     open-pull-requests-limit: 0
     groups:
       mantine:
@@ -64,8 +64,8 @@ updates:
     schedule:
       interval: "weekly"
     labels:
-      - "dependencies"
-      - "automated"
+      - "kind/dependency"
+      - "release-note-none"
     open-pull-requests-limit: 5
     groups:
       docusaurus:
@@ -80,8 +80,8 @@ updates:
     schedule:
       interval: "weekly"
     labels:
-      - "dependencies"
-      - "automated"
+      - "kind/dependency"
+      - "release-note-none"
     open-pull-requests-limit: 5
     groups:
       all:
@@ -96,6 +96,6 @@ updates:
     schedule:
       interval: "weekly"
     labels:
-      - "dependencies"
-      - "automated"
+      - "kind/dependency"
+      - "release-note-none"
     open-pull-requests-limit: 3

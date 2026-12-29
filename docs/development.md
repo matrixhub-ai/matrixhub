@@ -2,18 +2,40 @@
 
 This document describes how to run MatrixHub frontend and backend services locally.
 For backend package boundaries and dependency rules, see
-[Architecture Guide](architecture.md).
+[Code Architecture](code-architecture.md).
 
 ## Prerequisites
 
-- Go 1.23+
-- Node.js 18+ for the app UI; Node.js 20+ for the documentation website
-- pnpm 8+
+- Go 1.26.11+
+- A C compiler for SQLite development (`clang` on macOS, `gcc` on Linux;
+  install `build-base` on Alpine). SQLite requires `CGO_ENABLED=1`.
+- Node.js 18+ for the app UI; Node.js 20.19+ for the documentation website
+- pnpm 10.x (the app UI pins `pnpm >=10 <11` via `ui/package.json` engines)
 - Docker
 
 ## Local Development
 
 Start with MySQL, then choose the frontend mode that matches your work.
+
+For a database-service-free, single-process backend setup, use SQLite instead:
+
+```bash
+CGO_ENABLED=1 go run ./cmd/matrixhub apiserver -c config/config-sqlite.yaml
+```
+
+The SQLite config stores `matrixhub.db` under `dataDir`, runs the SQLite
+migrations on startup, and limits the SQL pool to one connection. An explicit
+DSN can be supplied through `MATRIXHUB_DATABASE_DSN`:
+
+```bash
+export MATRIXHUB_DATABASE_DSN="file:./data/matrixhub.db?_busy_timeout=5000&_foreign_keys=on&_journal_mode=WAL&_synchronous=FULL&_txlock=immediate"
+```
+
+Use SQLite for local development and single-node installations only. Do not run
+multiple MatrixHub processes against the same file or place it on NFS/SMB. The
+MatrixHub Helm chart does not support SQLite.
+SQLite's built-in `NOCASE` collation only folds ASCII characters; names that
+differ only by non-ASCII case may behave differently from MySQL.
 
 ### 1. Start MySQL
 
@@ -178,14 +200,16 @@ Run all unit tests from the repository root:
 make test.unit
 ```
 
-`make test.unit` temporarily excludes `./internal/apiserver/handler/hf`; 
-add that package back after the HF handler tests are fixed.
-
 Run unit tests with coverage:
 
 ```bash
 make test.unit.coverage
 ```
+
+The unit-test workflow uploads `coverage.out` to Codecov. Maintainers must enable
+the repository in Codecov and add its repository upload token as the
+`CODECOV_TOKEN` GitHub Actions secret so protected-branch uploads are accepted.
+Uploads from public fork pull requests can use Codecov's tokenless flow.
 
 For focused package runs while iterating:
 
@@ -201,10 +225,15 @@ unit-test package roots:
 UNIT_TEST_PKGS="./cmd/... ./internal/... ./pkg/..." make test.unit
 ```
 
-Override `UNIT_TEST_EXCLUDE_PKGS` to change the temporary exclusions:
+Generated packages whose import path ends in `/mocks` are excluded from coverage
+runs by default. They contain test scaffolding rather than production logic.
+Regular unit-test runs still compile these packages, and mock generation
+consistency is checked by `make generate-mocks` and `make verify.go`.
+
+Set `UNIT_TEST_EXCLUDE_PKGS` to exclude selected package roots when needed:
 
 ```bash
-UNIT_TEST_EXCLUDE_PKGS= make test.unit
+UNIT_TEST_EXCLUDE_PKGS="./internal/apiserver/handler/hf" make test.unit
 ```
 
 When interfaces change, regenerate mocks before running or committing tests:
@@ -252,13 +281,65 @@ E2E_LABELS='model || project' make test.e2e   # any ginkgo label expression
 MATRIXHUB_BASE_URL=http://localhost:3002 make test.e2e
 ```
 
+### HF CLI and Git-over-SSH E2E tests
+
+The protocol suites invoke the real `hf`, `git`, OpenSSH, and Git LFS clients.
+HTTP APIs are used only to create and clean up users, projects, tokens, keys,
+and permissions. This ensures the tests exercise the same client behavior as a
+user instead of reproducing the protocols with hand-written HTTP requests.
+
+Install the additional client prerequisites before running these suites:
+
+```bash
+python -m pip install --requirement test/e2e_apiserver/requirements.txt
+git lfs install
+```
+
+The SSH endpoint is configured separately from the HTTP endpoint because local
+and KIND deployments expose them on different ports:
+
+```bash
+MATRIXHUB_BASE_URL=http://localhost:3001 \
+MATRIXHUB_SSH_HOST=127.0.0.1 \
+MATRIXHUB_SSH_PORT=2222 \
+E2E_LABELS='hf-cli || git-ssh || protocol-interop' \
+make test.e2e
+```
+
+The server used for a local protocol run must enable `apiServer.sshPort` and
+set `apiServer.hostURL` to an HTTP URL reachable by the Git LFS client. Use a
+disposable `dataDir`; the SSH host key is generated there when one is not
+configured explicitly. For example:
+
+```yaml
+dataDir: /tmp/matrixhub-e2e-data
+apiServer:
+  port: 3001
+  sshPort: 2222
+  hostURL: http://127.0.0.1:3001
+```
+
+Protocol labels and case-ID prefixes are:
+
+| Suite | Label | Case prefix |
+| --- | --- | --- |
+| Hugging Face CLI | `hf-cli` | `HF` |
+| Git over SSH | `git-ssh` | `GS` |
+| HF/Git interoperability | `protocol-interop` | `PI` |
+
+Each case receives an isolated user, private project, access token or SSH key,
+working directory, and HF cache. The `lfs` and `slow` labels identify the
+larger Git LFS flow. KIND runs expose HTTP on `30001` and SSH on `30022` and
+configure `apiServer.hostURL` automatically.
+
 In CI the label is chosen automatically: PRs that touch `test/**` run the full
 suite, others run `smoke` (see `.github/workflows/auto-pr-ci.yaml`).
 
-The E2E runner invokes the `ginkgo` CLI. If it is not installed:
+The E2E runner invokes the `ginkgo` CLI. If it is not installed, install the
+version already pinned in `go.mod` (so the CLI and library never drift):
 
 ```bash
-go install github.com/onsi/ginkgo/v2/ginkgo@v2.22.1
+go install github.com/onsi/ginkgo/v2/ginkgo@$(go list -m -f '{{.Version}}' github.com/onsi/ginkgo/v2)
 ```
 
 For a KIND-based E2E environment:
@@ -290,6 +371,7 @@ records nothing and the runner warns when that happens.
 1. **First Run**: Setting `database.migrate: true` will automatically create database tables
 2. **Debug Mode**: Setting `debug: true` shows detailed SQL logs
 3. **Data Persistence**: Docker Compose uses named volumes, data persists after container restart
+4. **SQLite Contract Tests**: Run `make test.sqlite` after changing migrations or repository SQL
 
 ### Frontend
 
@@ -363,13 +445,103 @@ commands.
 - **Regenerate after changing an interface**: rerun `make generate-mocks` and commit the updated files under `mocks/` (they are generated — never hand-edit).
 - **Dependabot bumps `go.uber.org/mock`**: the `tool` directive keeps `mockgen` in sync automatically. CI re-runs `go generate` and fails if `mocks/` drifts. If that happens, check out the Dependabot branch, run `make generate-mocks`, commit any `mocks/` diff, and push.
 
+### Writing E2E Tests
+
+The [End-to-End Tests](#end-to-end-tests) section covers *running* e2e tests. To
+*add* one, follow the conventions the label selection and coverage report depend
+on. Mirror an existing module
+(e.g. [`test/e2e_apiserver/login`](../test/e2e_apiserver/login)) rather than
+inventing a new layout.
+
+#### Basic steps
+
+1. **One package per module.** Create `test/e2e_apiserver/<module>/`, package
+   `<module>_test`. Group all cases for an API area in that one package.
+
+2. **Add a suite file** `<module>_suite_test.go` with the standard ginkgo
+   bootstrap — identical across every module, only the names change:
+
+   ```go
+   package project_test
+
+   import (
+       "testing"
+
+       testenv "github.com/matrixhub-ai/matrixhub/test/e2e_apiserver/init"
+
+       . "github.com/onsi/ginkgo/v2"
+       . "github.com/onsi/gomega"
+   )
+
+   func TestProject(t *testing.T) {
+       RegisterFailHandler(Fail)
+       RunSpecs(t, "Project Suite")
+   }
+
+   var _ = BeforeSuite(func() { defer GinkgoRecover(); testenv.InitTestEnvironment() })
+   var _ = AfterSuite(func()  { testenv.CleanupTestEnvironment() })
+   ```
+
+3. **Call the API through the generated client, never raw `net/http`.** Import
+   the module's client under `test/client/v1alpha1/<module>`, take the base URL
+   from `tools.GetBaseURL()`
+   (`github.com/matrixhub-ai/matrixhub/test/tools`), and build the client like:
+
+   ```go
+   cfg := &v1alpha1login.Configuration{
+       BasePath:      tools.GetBaseURL(),
+       DefaultHeader: map[string]string{"Content-Type": "application/json"},
+       HTTPClient: &http.Client{Transport: &http.Transport{
+           TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, // #nosec G402
+           Proxy:           http.ProxyFromEnvironment,             // required for coverage
+       }},
+   }
+   api := v1alpha1login.NewAPIClient(cfg).LoginApi
+   ```
+
+   The `E2E_API_COVERAGE` report only records calls that go through this client
+   over the proxy — hand-rolled HTTP requests are invisible to it.
+
+4. **Tag the suite with a module label** (lowercase-kebab). This is the token
+   `E2E_LABELS` filters on:
+
+   ```go
+   var _ = Describe("Project", Label("project"), func() { ... })
+   ```
+
+   Existing labels: `login`, `model`, `project`, `robot`, `sync-policy`,
+   `current-user`, `user`, `hf-cli`, `git-ssh`, and `protocol-interop`.
+
+5. **Give every `It` a unique case-ID label.** Format is a module prefix plus a
+   zero-padded sequence, `<PREFIX>NNNNN` (five digits):
+
+   ```go
+   It("should create a project", Label("P00001"), func() { ... })
+   ```
+
+   Existing prefixes: `CU` (current-user), `L` (login), `M` (model), `R`
+   (robot), `U` (user), `SP` (sync-policy — legacy four-digit `SPNNNN`), `HF`
+   (HF CLI), `GS` (Git over SSH), and `PI` (protocol interoperability). Pick a
+   free prefix for a new module and keep it unique so IDs stay traceable.
+
+6. **Mark exactly one happy-path case per module `smoke`** — the case the fast
+   CI sweep and `E2E_LABELS=smoke` run:
+
+   ```go
+   It("should log in with valid admin credentials", Label("L00001", "smoke"), func() { ... })
+   ```
+
+7. **Adding new API surface? Regenerate the client first.** Run
+   `make gen_openapi_sdk` (output: `test/client`) after the swagger/OpenAPI
+   changes so the typed client methods exist before you write the test.
+
 ## Troubleshooting
 
 ### MySQL Connection Failed
 
 ```bash
-# Check MySQL container status
-docker ps | grep matrixhub-mysql
+# Check the MySQL container, including stopped containers
+docker ps -a --filter name=matrixhub-mysql
 
 # View MySQL logs
 docker logs matrixhub-mysql
@@ -378,13 +550,21 @@ docker logs matrixhub-mysql
 docker restart matrixhub-mysql
 ```
 
+### SQLite Database Is Locked
+
+MatrixHub's default SQLite DSN waits five seconds for a writer and uses one SQL
+connection. If `database is locked` persists, verify that only one MatrixHub
+process uses the database and that the file is on a local filesystem. Keep
+`maxOpenConns: 1`; increasing it does not improve SQLite write throughput.
+
 ### Port Conflicts
 
 If ports are occupied, you can modify:
 
 **Backend Port**:
 
-Modify `apiServer.port` in `config.yaml`
+Change `apiServer.port` in the configuration file passed to the backend, such
+as `config/config.yaml`.
 
 **Frontend Port**:
 ```bash
@@ -392,27 +572,37 @@ cd ui
 pnpm dev --port 3000
 ```
 
+### API Server Health Check
+
+```bash
+curl -i http://localhost:3001/healthz
+```
+
+A running API server returns `HTTP 200` with `OK` in the response body. If you
+changed `apiServer.port`, use the same port in this command.
+
 ### Dependency Issues
 
 **Go Dependencies**:
 ```bash
-go mod tidy
+go mod verify
 go mod download
 ```
+
+`go mod tidy` modifies `go.mod` and `go.sum`; use it after intentionally adding
+or removing dependencies, not as a routine cache repair command.
 
 **Frontend Dependencies**:
 ```bash
 cd ui
-rm -rf node_modules pnpm-lock.yaml
-pnpm install
+pnpm install --frozen-lockfile
 ```
 
-### Generate HTTP Client SDK
-
-When swagger API definitions change, regenerate the HTTP client SDK for testing:
+If `node_modules` is inconsistent, remove only that directory and reinstall
+from the lockfile:
 
 ```bash
-make gen_openapi_sdk
+cd ui
+rm -rf node_modules
+pnpm install --frozen-lockfile
 ```
-
-Output: `test/client` directory.

@@ -72,19 +72,22 @@ func (RobotAccountProjectScope) EnumDescriptor() ([]byte, []int) {
 type RobotAccountStatus int32
 
 const (
-	RobotAccountStatus_ROBOT_ACCOUNT_STATUS_DISABLED RobotAccountStatus = 0
-	RobotAccountStatus_ROBOT_ACCOUNT_STATUS_ENABLED  RobotAccountStatus = 1
+	RobotAccountStatus_ROBOT_ACCOUNT_STATUS_UNSPECIFIED RobotAccountStatus = 0
+	RobotAccountStatus_ROBOT_ACCOUNT_STATUS_DISABLED    RobotAccountStatus = 1
+	RobotAccountStatus_ROBOT_ACCOUNT_STATUS_ENABLED     RobotAccountStatus = 2
 )
 
 // Enum value maps for RobotAccountStatus.
 var (
 	RobotAccountStatus_name = map[int32]string{
-		0: "ROBOT_ACCOUNT_STATUS_DISABLED",
-		1: "ROBOT_ACCOUNT_STATUS_ENABLED",
+		0: "ROBOT_ACCOUNT_STATUS_UNSPECIFIED",
+		1: "ROBOT_ACCOUNT_STATUS_DISABLED",
+		2: "ROBOT_ACCOUNT_STATUS_ENABLED",
 	}
 	RobotAccountStatus_value = map[string]int32{
-		"ROBOT_ACCOUNT_STATUS_DISABLED": 0,
-		"ROBOT_ACCOUNT_STATUS_ENABLED":  1,
+		"ROBOT_ACCOUNT_STATUS_UNSPECIFIED": 0,
+		"ROBOT_ACCOUNT_STATUS_DISABLED":    1,
+		"ROBOT_ACCOUNT_STATUS_ENABLED":     2,
 	}
 )
 
@@ -529,7 +532,7 @@ func (x *GetRobotAccountResponse) GetStatus() RobotAccountStatus {
 	if x != nil {
 		return x.Status
 	}
-	return RobotAccountStatus_ROBOT_ACCOUNT_STATUS_DISABLED
+	return RobotAccountStatus_ROBOT_ACCOUNT_STATUS_UNSPECIFIED
 }
 
 func (x *GetRobotAccountResponse) GetPlatformPermissions() []string {
@@ -730,7 +733,7 @@ func (x *UpdateRobotAccountRequest) GetStatus() RobotAccountStatus {
 	if x != nil {
 		return x.Status
 	}
-	return RobotAccountStatus_ROBOT_ACCOUNT_STATUS_DISABLED
+	return RobotAccountStatus_ROBOT_ACCOUNT_STATUS_UNSPECIFIED
 }
 
 func (x *UpdateRobotAccountRequest) GetPlatformPermissions() []string {
@@ -964,19 +967,20 @@ const file_v1alpha1_robot_proto_rawDesc = "" +
 	"\rproject_scope\x18\a \x01(\x0e2,.matrixhub.v1alpha1.RobotAccountProjectScopeR\fprojectScope\x12\x1f\n" +
 	"\vexpire_days\x18\b \x01(\x05R\n" +
 	"expireDays\"\x1c\n" +
-	"\x1aUpdateRobotAccountResponse\"l\n" +
+	"\x1aUpdateRobotAccountResponse\"\x83\x02\n" +
 	"\x1fRefreshRobotAccountTokenRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12#\n" +
-	"\rauto_generate\x18\x02 \x01(\bR\fautoGenerate\x12\x14\n" +
-	"\x05token\x18\x03 \x01(\tR\x05token\"8\n" +
+	"\rauto_generate\x18\x02 \x01(\bR\fautoGenerate\x12\xaa\x01\n" +
+	"\x05token\x18\x03 \x01(\tB\x93\x01\xfaB\x8f\x01r\x8c\x01\x10\b\x18\x142\x82\x01(?s)^.*(?:[A-Z].*[a-z].*[0-9]|[A-Z].*[0-9].*[a-z]|[a-z].*[A-Z].*[0-9]|[a-z].*[0-9].*[A-Z]|[0-9].*[A-Z].*[a-z]|[0-9].*[a-z].*[A-Z])\xd0\x01\x01R\x05token\"8\n" +
 	" RefreshRobotAccountTokenResponse\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token*i\n" +
 	"\x18RobotAccountProjectScope\x12(\n" +
 	"$ROBOT_ACCOUNT_PROJECT_SCOPE_SELECTED\x10\x00\x12#\n" +
-	"\x1fROBOT_ACCOUNT_PROJECT_SCOPE_ALL\x10\x01*Y\n" +
-	"\x12RobotAccountStatus\x12!\n" +
-	"\x1dROBOT_ACCOUNT_STATUS_DISABLED\x10\x00\x12 \n" +
-	"\x1cROBOT_ACCOUNT_STATUS_ENABLED\x10\x01*\x91\x01\n" +
+	"\x1fROBOT_ACCOUNT_PROJECT_SCOPE_ALL\x10\x01*\x7f\n" +
+	"\x12RobotAccountStatus\x12$\n" +
+	" ROBOT_ACCOUNT_STATUS_UNSPECIFIED\x10\x00\x12!\n" +
+	"\x1dROBOT_ACCOUNT_STATUS_DISABLED\x10\x01\x12 \n" +
+	"\x1cROBOT_ACCOUNT_STATUS_ENABLED\x10\x02*\x91\x01\n" +
 	"\x18RobotAccountExpireStatus\x12'\n" +
 	"#ROBOT_ACCOUNT_EXPIRE_STATUS_EXPIRED\x10\x00\x12%\n" +
 	"!ROBOT_ACCOUNT_EXPIRE_STATUS_VALID\x10\x01\x12%\n" +

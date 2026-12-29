@@ -14,9 +14,7 @@ import type {SidebarsConfig} from '@docusaurus/plugin-content-docs';
  */
 const sidebars: SidebarsConfig = {
   tutorialSidebar: [
-    'intro',
     'overview/index',
-    'concepts/index',
     'getting-started/index',
     'installation/index',
     {
@@ -33,6 +31,7 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: 'Operations',
       items: [
+        'operations/login-logout/index',
         {
           type: 'category',
           label: 'Model Repository',
@@ -54,6 +53,7 @@ const sidebars: SidebarsConfig = {
           label: 'Profile',
           items: [
             'operations/profile/access-token',
+            'operations/profile/ssh-key',
           ],
         },
         {
@@ -61,6 +61,7 @@ const sidebars: SidebarsConfig = {
           label: 'Platform Settings',
           items: [
             'operations/platform-settings/user-management',
+            'operations/platform-settings/robot-accounts',
             'operations/platform-settings/registry-management',
             'operations/platform-settings/remote-sync',
           ],
@@ -70,6 +71,7 @@ const sidebars: SidebarsConfig = {
     'security/index',
     'reference/index',
     'troubleshooting/index',
+    'adoption/index',
     'development/index',
   ],
 };

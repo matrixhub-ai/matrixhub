@@ -5,9 +5,11 @@
   "fromProject": "所属项目",
   "modelSize": "模型大小",
   "colon": "：",
+  "moreInfo": "更多说明",
   "noResults": "暂无数据",
   "required": "必填",
   "confirm": "确定",
+  "gotIt": "知道了",
   "cancel": "取消",
   "backgroundRefreshFailed": "后台刷新失败",
   "operationFailed": "操作失败",
@@ -44,5 +46,6 @@
     "nameStartChar": "必须以字母或数字开头",
     "nameInvalidChars": "只能包含小写字母、数字、点、下划线和连字符",
     "minNumber": "{{field}}必须大于或等于{{min}}"
-  }
+  },
+  "docs": "https://matrixhub.ai/zh-cn{{doc}}"
 }

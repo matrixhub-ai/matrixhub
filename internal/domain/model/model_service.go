@@ -19,8 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-
-	"github.com/matrixhub-ai/hfd/pkg/repository"
+	"time"
 
 	"github.com/matrixhub-ai/matrixhub/internal/domain/git"
 	"github.com/matrixhub-ai/matrixhub/internal/domain/project"
@@ -29,6 +28,8 @@ import (
 )
 
 // IModelService defines the service interface for model operations.
+//
+//go:generate go tool mockgen -source=model_service.go -destination=mocks/model_service_mock.go -package=mocks
 type IModelService interface {
 	// Model CRUD operations
 	CreateModel(ctx context.Context, project, name string) (*Model, error)
@@ -58,6 +59,8 @@ type IModelService interface {
 	// Metadata sync
 	SyncMetadata(ctx context.Context, project, name string) error
 
+	// CheckOrSyncFromRemote ensures the model exists and synchronizes proxy models
+	// from their remote registry when needed.
 	CheckOrSyncFromRemote(ctx context.Context, project, name string) error
 }
 
@@ -83,34 +86,27 @@ func NewModelService(modelRepo IModelRepo, labelRepo ILabelRepo, gitRepo git.IGi
 
 // CreateModel creates a new model in the system.
 func (s *ModelService) CreateModel(ctx context.Context, project, name string) (*Model, error) {
-	if project == "" {
-		return nil, errors.New("invalid project")
-	}
-	if name == "" {
-		return nil, errors.New("invalid name")
+	if err := validateModelPath(project, name); err != nil {
+		return nil, err
 	}
 
-	// Check if model already exists
-	_, err := s.modelRepo.GetByProjectAndName(ctx, project, name)
-	if err == nil {
+	if _, exists, err := s.findModel(ctx, project, name); err != nil {
+		return nil, err
+	} else if exists {
 		return nil, errors.New("model already exists")
 	}
-	// If error message contains "not found", continue to create
-	// Otherwise, return the error
-	if !strings.Contains(err.Error(), "not found") {
+
+	repositoryExists, err := s.gitRepo.RepositoryExists(ctx, "models", project, name)
+	if err != nil {
 		return nil, err
 	}
-
-	model := &Model{
-		Name:        name,
-		ProjectName: project,
+	if !repositoryExists {
+		if err := s.gitRepo.CreateRepository(ctx, "models", project, name); err != nil {
+			return nil, err
+		}
 	}
 
-	if err := s.gitRepo.CreateRepository(ctx, "models", project, name); err != nil {
-		return nil, err
-	}
-
-	return s.modelRepo.Create(ctx, model)
+	return s.createModelRecord(ctx, project, name)
 }
 
 // GetModel retrieves a model by project and name.
@@ -339,12 +335,10 @@ func (s *ModelService) SyncMetadata(ctx context.Context, project, name string) e
 		return fmt.Errorf("failed to analyze metadata: %w", err)
 	}
 
-	update := &MetadataUpdate{ReadmeContent: &metadata.ReadmeContent}
-	if metadata.Size > 0 {
-		update.Size = &metadata.Size
-	}
-	if metadata.ParameterCount > 0 {
-		update.ParameterCount = &metadata.ParameterCount
+	update := &MetadataUpdate{
+		ReadmeContent:  &metadata.ReadmeContent,
+		Size:           &metadata.Size,
+		ParameterCount: &metadata.ParameterCount,
 	}
 	if err := s.modelRepo.UpdateMetadata(ctx, m.ID, update); err != nil {
 		return fmt.Errorf("failed to update model metadata: %w", err)
@@ -374,12 +368,15 @@ func (s *ModelService) CheckOrSyncFromRemote(ctx context.Context, project, name 
 		return err
 	}
 	if !prj.HasProxy() {
-		_, err := s.modelRepo.GetByProjectAndName(ctx, project, name)
-		if err != nil {
-			return repository.ErrRepositoryNotExists
-		} else {
-			return nil
-		}
+		return nil
+	}
+
+	mod, err := s.ensureModelRecord(ctx, project, name)
+	if err != nil {
+		return fmt.Errorf("ensure model %s/%s: %w", project, name, err)
+	}
+	if !mod.ShouldSync() {
+		return nil
 	}
 
 	reg, err := s.registryRepo.GetRegistry(ctx, *prj.RegistryID)
@@ -394,37 +391,74 @@ func (s *ModelService) CheckOrSyncFromRemote(ctx context.Context, project, name 
 		ResourceName:       name,
 		ResourceType:       "model",
 	}
-	mod, _ := s.modelRepo.GetByProjectAndName(ctx, project, name)
-	if mod == nil {
-		mod = &Model{
-			Name:        name,
-			ProjectID:   prj.ID,
-			ProjectName: project,
-		}
-		if _, err = s.modelRepo.Create(ctx, mod); err != nil {
-			return err
-		}
-	} else if !mod.ShouldSync() {
-		return nil
-	}
-	if err = s.gitRepo.PullFromRemote(context.Background(), gr); err != nil {
+	if err = s.gitRepo.PullFromRemote(ctx, gr); err != nil {
 		return err
 	}
-	if err = s.SyncMetadata(context.Background(), mod.ProjectName, mod.Name); err != nil {
+	if err = s.SyncMetadata(ctx, project, name); err != nil {
 		return err
 	}
-	if ctx.Err() != nil {
-		return ctx.Err()
+	syncedAt := time.Now()
+	if err = s.modelRepo.UpdateSyncedAt(ctx, mod.ID, &syncedAt); err != nil {
+		return fmt.Errorf("update last synced time for model %s/%s: %w", project, name, err)
 	}
-
 	return nil
 }
 
 func (s *ModelService) EnsureModel(ctx context.Context, project, name string) (*Model, error) {
-	model, err := s.modelRepo.GetByProjectAndName(ctx, project, name)
-	if err == nil {
-		return model, nil
+	if err := validateModelPath(project, name); err != nil {
+		return nil, err
+	}
+	if _, err := s.projectRepo.GetProjectByName(ctx, project); err != nil {
+		return nil, err
 	}
 
-	return s.CreateModel(ctx, project, name)
+	return s.ensureModelRecord(ctx, project, name)
+}
+
+func (s *ModelService) ensureModelRecord(ctx context.Context, project, name string) (*Model, error) {
+	if mod, exists, err := s.findModel(ctx, project, name); err != nil {
+		return nil, err
+	} else if exists {
+		return mod, nil
+	}
+
+	exists, err := s.gitRepo.RepositoryExists(ctx, "models", project, name)
+	if err != nil {
+		return nil, err
+	}
+	if !exists {
+		if err := s.gitRepo.CreateRepository(ctx, "models", project, name); err != nil {
+			return nil, err
+		}
+	}
+
+	return s.createModelRecord(ctx, project, name)
+}
+
+func validateModelPath(project, name string) error {
+	if project == "" {
+		return errors.New("invalid project")
+	}
+	if name == "" {
+		return errors.New("invalid name")
+	}
+	return nil
+}
+
+func (s *ModelService) findModel(ctx context.Context, project, name string) (*Model, bool, error) {
+	mod, err := s.modelRepo.GetByProjectAndName(ctx, project, name)
+	if err == nil {
+		return mod, true, nil
+	}
+	if strings.Contains(err.Error(), "not found") {
+		return nil, false, nil
+	}
+	return nil, false, err
+}
+
+func (s *ModelService) createModelRecord(ctx context.Context, project, name string) (*Model, error) {
+	return s.modelRepo.Create(ctx, &Model{
+		Name:        name,
+		ProjectName: project,
+	})
 }
