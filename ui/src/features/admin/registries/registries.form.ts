@@ -145,6 +145,13 @@ export function sanitizeRegistryName(value: string) {
   return value.replace(/[\s\u3000]+/gu, '')
 }
 
+/* While an input method is composing (e.g. pinyin), the spaces between syllables
+belong to the composition. Removing them then commits it as Latin letters, so the
+text is kept as typed until the composition ends. */
+export function getRegistryNameInputValue(value: string, isComposing: boolean) {
+  return isComposing ? value : sanitizeRegistryName(value)
+}
+
 export const registryNameSchema = z
   .string()
   .superRefine((value, ctx) => {
