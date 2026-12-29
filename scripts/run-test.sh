@@ -24,17 +24,30 @@ PROJECT_ROOT="${SCRIPT_DIR}/.."
 # Change to project root directory
 cd "${PROJECT_ROOT}"
 
-# Test level: smoke, all
-TEST_LEVEL=${1:-"smoke"}
+# Ginkgo label filter expression (e.g. "smoke", or comma-separated labels).
+# Empty or "all" runs every test (no filter). Passed to `ginkgo --label-filter`.
+LABEL_FILTER=${1:-}
 
 # Base URL from environment or default local API server.
 MATRIXHUB_BASE_URL="${MATRIXHUB_BASE_URL:-http://localhost:3001}"
 
+# URL by which MatrixHub reaches itself, resolved inside the deployment rather
+# than by the test process. No default: tests that need it skip when it is
+# empty, which is safer than guessing an address the server cannot route to.
+MATRIXHUB_SELF_URL="${MATRIXHUB_SELF_URL:-}"
+
+# SSH endpoint reached by Git CLI tests. This is deliberately separate from
+# MATRIXHUB_BASE_URL because HTTP and SSH commonly use different NodePorts.
+MATRIXHUB_SSH_HOST="${MATRIXHUB_SSH_HOST:-127.0.0.1}"
+MATRIXHUB_SSH_PORT="${MATRIXHUB_SSH_PORT:-2222}"
+
 echo "================================================"
 echo "MatrixHub E2E Test Runner"
 echo "================================================"
-echo "Test Level: ${TEST_LEVEL}"
+echo "Label filter: ${LABEL_FILTER:-<all>}"
 echo "Base URL:   ${MATRIXHUB_BASE_URL}"
+echo "Self URL:   ${MATRIXHUB_SELF_URL:-<unset, self-registry tests skipped>}"
+echo "SSH:        ${MATRIXHUB_SSH_HOST}:${MATRIXHUB_SSH_PORT}"
 echo "================================================"
 
 # Step 1: Wait for service to be ready
@@ -72,24 +85,55 @@ echo "Running E2E tests..."
 echo ""
 
 export MATRIXHUB_BASE_URL="${MATRIXHUB_BASE_URL}"
+export MATRIXHUB_SELF_URL="${MATRIXHUB_SELF_URL}"
+export MATRIXHUB_SSH_HOST="${MATRIXHUB_SSH_HOST}"
+export MATRIXHUB_SSH_PORT="${MATRIXHUB_SSH_PORT}"
 
-case ${TEST_LEVEL} in
-    "smoke")
-        echo "Running smoke tests..."
-        ginkgo -v --timeout=10m ./test/e2e_apiserver/...
-        ;;
-    "all")
+# Optional: record all API traffic through a mitmproxy container and print an
+# API-coverage report. Opt-in so plain local runs need no docker/mitmproxy.
+E2E_API_COVERAGE="${E2E_API_COVERAGE:-false}"
+if [ "${E2E_API_COVERAGE}" = "true" ]; then
+    # Go's http.ProxyFromEnvironment bypasses "localhost" and loopback IPs, so a
+    # loopback base URL is never routed through the proxy and nothing is
+    # recorded. Warn loudly rather than emit a silently-empty report.
+    case "${MATRIXHUB_BASE_URL}" in
+        *localhost*|*127.0.0.1*|*\[::1\]*)
+            echo "WARNING: E2E_API_COVERAGE=true but MATRIXHUB_BASE_URL (${MATRIXHUB_BASE_URL}) is loopback."
+            echo "         Go bypasses the proxy for loopback hosts, so no API traffic will be recorded."
+            echo "         Point MATRIXHUB_BASE_URL at a non-loopback hostname (e.g. http://matrixhub.local:PORT)."
+            ;;
+    esac
+    # shellcheck source=scripts/api-coverage.sh
+    source "${SCRIPT_DIR}/api-coverage.sh"
+    api_coverage::start
+    trap 'api_coverage::stop' EXIT
+fi
+
+# Run the suite. Empty or "all" => run every test (no label filter); otherwise
+# pass the expression straight to ginkgo's --label-filter.
+run_ginkgo() {
+    if [ -z "${LABEL_FILTER}" ] || [ "${LABEL_FILTER}" = "all" ]; then
         echo "Running all E2E tests..."
         ginkgo -v --timeout=20m ./test/e2e_apiserver/...
-        ;;
-    *)
-        echo "Unknown test level: ${TEST_LEVEL}"
-        echo "Supported levels: smoke, all"
-        exit 1
-        ;;
-esac
+    else
+        echo "Running E2E tests with label filter: ${LABEL_FILTER}"
+        ginkgo -v --timeout=20m --label-filter "${LABEL_FILTER}" ./test/e2e_apiserver/...
+    fi
+}
+
+# Keep ginkgo's exit status but still emit the coverage report afterwards.
+set +e
+run_ginkgo
+GINKGO_RC=$?
+set -e
+
+if [ "${E2E_API_COVERAGE}" = "true" ]; then
+    api_coverage::report || echo "api-coverage: report generation failed" >&2
+fi
 
 echo ""
 echo "================================================"
 echo "E2E Test Complete!"
 echo "================================================"
+
+exit ${GINKGO_RC}

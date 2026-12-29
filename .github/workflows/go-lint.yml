@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - 'release-*'
     paths:
       - 'cmd/**'
       - 'internal/**'
@@ -14,6 +15,7 @@ on:
   pull_request:
     branches:
       - main
+      - 'release-*'
     paths:
       - 'cmd/**'
       - 'internal/**'
@@ -35,7 +37,7 @@ jobs:
       - name: Run golangci-lint
         uses: golangci/golangci-lint-action@v9.3.0
         with:
-          version: v2.8.0
+          version: v2.12.2
 
       - name: Verify proto generation
         run: |

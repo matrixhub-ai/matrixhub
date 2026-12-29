@@ -119,6 +119,9 @@ func (rh *RegistryHandler) UpdateRegistry(ctx context.Context, request *registry
 	if err := request.ValidateAll(); err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
+	if strings.TrimSpace(request.Name) == "" || strings.TrimSpace(request.Url) == "" {
+		return nil, status.Error(codes.InvalidArgument, "name and url are required for a registry update")
+	}
 
 	domainRegistry := registry.Registry{
 		ID:          int(request.Id),
@@ -148,6 +151,9 @@ func (rh *RegistryHandler) DeleteRegistry(ctx context.Context, request *registry
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 	if err := rh.registryRepo.DeleteRegistry(ctx, int(request.Id)); err != nil {
+		if errors.Is(err, registry.ErrInUse) {
+			return nil, status.Error(codes.FailedPrecondition, "registry is still referenced by a project or sync policy")
+		}
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 	return &registryv1alpha1.DeleteRegistryResponse{}, nil

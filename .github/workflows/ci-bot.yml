@@ -8,15 +8,26 @@ on:
     types:
       - created
 
+  # https://docs.github.com/en/actions/using-workflows/events-that-trigger-workflows#pull_request_review
+  pull_request_review:
+    types:
+      - submitted
+
   issues:
     types:
       - opened
+      - labeled
+      - unlabeled
 
-  # https://docs.github.com/en/actions/using-workflows/events-that-trigger-workflows#pull_request_target
-  pull_request_target:
+  # PR events are recorded by the CI Bot PR workflow (ci-bot-pr.yml) and
+  # handled here, since GitHub blocks pull_request_target by default.
+  # https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target
+  # https://docs.github.com/en/actions/using-workflows/events-that-trigger-workflows#workflow_run
+  workflow_run:
+    workflows:
+      - CI Bot PR
     types:
-      - opened
-      - synchronize
+      - completed
 
 env:
   # This plugins is for anyone who can use it
@@ -24,6 +35,13 @@ env:
     assign
     auto-cc
     cc
+    label-kind
+    check-dco
+    label-area
+    label-priority
+    label-good-first-issue
+    label-help-wanted
+    hold
 
   # This plugins is for author of issue or PR
   AUTHOR_PLUGINS: |-
@@ -31,22 +49,30 @@ env:
     label-documentation
     label-enhancement
     label-question
+    release-note
+    retest
+
+  # This plugins is for previous contributors (had commits merged) and members
+  CONTRIBUTORS_PLUGINS: |-
     retest
 
   # This plugins is for organization member or repository member
   MEMBERS_PLUGINS: |-
+    label-committee
     label-duplicate
-    label-good-first-issue
-    label-help-wanted
     label-invalid
-    label-kind
+    label-sig
+    label-triage
+    label-wg
     label-wontfix
     label-bug
     label-documentation
     label-enhancement
     label-question
     lifecycle
+    release-note
     retest
+    transfer-issue
 
   # This plugins is for in the REVIEWERS environment variable
   REVIEWERS_PLUGINS: |-
@@ -76,10 +102,59 @@ env:
   MAINTAINERS: |-
     wzshiming
 
-  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   GH_REPOSITORY: ${{ github.repository }}
 
+  # Login the bot comments as, used to find its own comments. Only needed
+  # with a GitHub App installation token, which cannot resolve it via the
+  # API: set it to "<app-slug>[bot]".
+  BOT_LOGIN: ${{ vars.CI_BOT_APP_LOGIN }}
+
+  # It can be `merge`, `rebase`, or `squash`.
   DEFAULT_MERGE_METHOD: squash
+
+  # Number of reviewers automatically requested when a PR is opened
+  # (blunderbuss). Set to 0 to disable.
+  BLUNDERBUSS_REVIEWER_COUNT: 2
+
+  # Rules for the require-matching-label check, one per line in the format:
+  #   <missing-label> <regexp>
+  # When an issue (ISSUE_REQUIRE_MATCHING_LABELS) or PR
+  # (PR_REQUIRE_MATCHING_LABELS) has no label matching the regexp, the
+  # missing label is applied, and removed once a matching label is added.
+  # Set to an empty string to disable.
+  ISSUE_REQUIRE_MATCHING_LABELS: |-
+    needs-kind ^kind/
+  PR_REQUIRE_MATCHING_LABELS: |-
+    do-not-merge/needs-kind ^kind/
+
+  # Sync release-note labels from the ```release-note block in PR bodies, blocking merge until one applies (prow's release-note plugin). Unset to disable.
+  RELEASE_NOTE_REQUIRED: "true"
+
+  # Label PRs that have merge conflicts with needs-rebase, removing the label automatically once the conflicts are resolved (prow's needs-rebase plugin, labels only). Unset to disable.
+  NEEDS_REBASE: "true"
+
+  # Block PRs containing merge commits with the
+  # do-not-merge/contains-merge-commits label (prow's mergecommitblocker
+  # plugin). Unset to disable.
+  BLOCK_MERGE_COMMITS: "true"
+
+  # Block PRs whose commit messages or title contain @mentions or keywords
+  # that can automatically close issues (e.g. "fixes #42") with the
+  # do-not-merge/invalid-commit-message label (prow's invalidcommitmsg
+  # plugin). Unset to disable.
+  BLOCK_INVALID_COMMIT_MESSAGES: "true"
+
+  # Require a Signed-off-by line on every PR commit, syncing the "dco-signoff: yes"/"dco-signoff: no" labels and blocking merge until every commit is signed off (prow's dco plugin). Unset to disable.
+  DCO_REQUIRED: "false"
+
+  # Additional labels the bot is allowed to create, one entry per line.
+  # Each entry is either an exact label name, or a prefix ending in a
+  # slash (e.g. kind/) which allows any label with that prefix. These are
+  # merged with the built-in default list of well-known prow and GitHub
+  # labels (see bin/ensure-labels.sh). Labels not matching any entry are
+  # never created automatically.
+  LABELS: |-
+    kind/dependency
 
   DETAILS: |-
 
@@ -91,31 +166,121 @@ env:
 
     </details>
 
-# https://docs.github.com/en/actions/security-guides/automatic-token-authentication#permissions-for-the-github_token
-permissions:
-  actions: write
-  checks: read
-  contents: write
-  deployments: none
-  id-token: none
-  issues: write
-  discussions: read
-  packages: none
-  pages: none
-  pull-requests: write
-  repository-projects: read
-  security-events: none
-  statuses: read
+# The bot authenticates with its short-lived GitHub App installation token.
+# Keep the automatically-created GITHUB_TOKEN unprivileged.
+permissions: {}
 
 jobs:
+  pr:
+    name: PR Event
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' }}
+    permissions:
+      actions: read
+      pull-requests: read
+    outputs:
+      action: ${{ steps.pr.outputs.action }}
+      number: ${{ steps.pr.outputs.number }}
+      login: ${{ steps.pr.outputs.login }}
+      author_association: ${{ steps.pr.outputs.author_association }}
+      body: ${{ steps.pr.outputs.body }}
+    steps:
+      - name: Load PR Event
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
+        run: |
+          # The recorded event comes from the PR's own code: only take its
+          # action and number, check them, and load the rest from the API.
+          # A PR can only fake or drop its events by changing a workflow
+          # file, which the bot's App token (without workflows: write) can
+          # never merge.
+          dir="${RUNNER_TEMP}/ci-bot-pr-event"
+          gh run download "${RUN_ID}" --repo "${GH_REPOSITORY}" --name ci-bot-pr-event --dir "${dir}"
+          action="$(jq -r '.action' "${dir}/event.json")"
+          number="$(jq -r '.number' "${dir}/event.json")"
+
+          case "${action}" in
+          opened | synchronize | edited | converted_to_draft | ready_for_review | reopened | labeled | unlabeled) ;;
+          *)
+            echo "::error::Unexpected PR event action: ${action}"
+            exit 1
+            ;;
+          esac
+          if [[ ! "${number}" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Unexpected PR number: ${number}"
+            exit 1
+          fi
+
+          pr="$(gh api "repos/${GH_REPOSITORY}/pulls/${number}")"
+          if [[ "$(jq -r '.head.repo.full_name' <<<"${pr}")" != "${HEAD_REPOSITORY}" ]]; then
+            echo "::error::PR #${number} does not come from ${HEAD_REPOSITORY}"
+            exit 1
+          fi
+          # A later push runs its own synchronize event, but only opened and
+          # ready_for_review request reviewers (and opened greets the
+          # author), so those two are never skipped as stale.
+          if [[ "${action}" != "opened" && "${action}" != "ready_for_review" && "$(jq -r '.head.sha' <<<"${pr}")" != "${HEAD_SHA}" ]]; then
+            echo "::notice::PR #${number} is no longer at ${HEAD_SHA}, skipping the stale event"
+            exit 0
+          fi
+
+          delimiter="EOF_$(openssl rand -hex 16)"
+          {
+            echo "action=${action}"
+            echo "number=${number}"
+            echo "login=$(jq -r '.user.login' <<<"${pr}")"
+            echo "author_association=$(jq -r '.author_association' <<<"${pr}")"
+            echo "body<<${delimiter}"
+            jq -r '.body // ""' <<<"${pr}"
+            echo "${delimiter}"
+          } >>"${GITHUB_OUTPUT}"
+
   bot:
     name: Bot
+    needs: pr
+    # PR events run once the pr job has loaded them; every other event skips it.
+    # Fork PR review events run in the fork context without repository vars or
+    # secrets, so skip them here instead of failing during App token generation.
+    if: >-
+      ${{
+        !cancelled() &&
+        (github.event_name != 'workflow_run' || needs.pr.outputs.number != '') &&
+        !(
+          (github.event_name == 'pull_request_review' || github.event_name == 'pull_request_review_comment') &&
+          github.event.pull_request.head.repo.full_name != github.repository
+        )
+      }}
     runs-on: ubuntu-latest
+    # Runs for the same PR or issue execute one at a time, in order, so they
+    # cannot race on its labels and approval status comment; runs for different
+    # PRs and issues stay parallel. `queue: max` keeps every waiting run instead
+    # of cancelling the older pending one, so no command is dropped.
+    concurrency:
+      group: ${{ github.workflow }}-${{ needs.pr.outputs.number || github.event.pull_request.number || github.event.issue.number || github.run_id }}
+      queue: max
     steps:
+      - name: Generate CI Bot installation token
+        id: generate_ci_bot_token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.CI_BOT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}
+          permission-actions: write
+          permission-checks: read
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+          permission-statuses: read
+
       - name: Issue Opened
-        uses: wzshiming/gh-ci-bot@v1.5.0
-        if: ${{ github.event_name == 'issues' }}
+        uses: wzshiming/gh-ci-bot@v1.8.0
+        if: ${{ github.event_name == 'issues' && github.event.action == 'opened' }}
         env:
+          GH_TOKEN: ${{ steps.generate_ci_bot_token.outputs.token }}
           LOGIN: ${{ github.event.issue.user.login }}
           AUTHOR: ${{ github.event.issue.user.login }}
           MESSAGE: ${{ github.event.issue.body }}
@@ -129,38 +294,80 @@ jobs:
             We will look into it as soon as possible.
 
       - name: PR Opened
-        uses: wzshiming/gh-ci-bot@v1.5.0
-        if: ${{ github.event_name == 'pull_request_target' && github.event.action == 'opened' }}
+        uses: wzshiming/gh-ci-bot@v1.8.0
+        if: ${{ github.event_name == 'workflow_run' && needs.pr.outputs.action == 'opened' }}
         env:
-          LOGIN: ${{ github.event.pull_request.user.login }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
-          MESSAGE: ${{ github.event.pull_request.body }}
-          ISSUE_NUMBER: ${{ github.event.pull_request.number }}
-          AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          GH_TOKEN: ${{ steps.generate_ci_bot_token.outputs.token }}
+          LOGIN: ${{ needs.pr.outputs.login }}
+          AUTHOR: ${{ needs.pr.outputs.login }}
+          MESSAGE: ${{ needs.pr.outputs.body }}
+          ISSUE_NUMBER: ${{ needs.pr.outputs.number }}
+          AUTHOR_ASSOCIATION: ${{ needs.pr.outputs.author_association }}
           ISSUE_KIND: pr
           TYPE: created
           GREETING: |-
-            Hi @${{ github.event.pull_request.user.login }},
+            Hi @${{ needs.pr.outputs.login }},
             Thanks for your pull request!
-            If the PR is ready, use the `/auto-cc` command to assign Reviewer to Review. 
+            ${{ env.BLUNDERBUSS_REVIEWER_COUNT != '0' && 'Reviewers will be requested automatically. You can also use the `/auto-cc` command to request reviews again.' || 'If the PR is ready, use the `/auto-cc` command to assign Reviewer to Review.' }}
             We will review it shortly.
 
       - name: PR Synchronize
-        uses: wzshiming/gh-ci-bot@v1.5.0
-        if: ${{ github.event_name == 'pull_request_target' && github.event.action == 'synchronize' }}
+        uses: wzshiming/gh-ci-bot@v1.8.0
+        if: ${{ github.event_name == 'workflow_run' && needs.pr.outputs.action == 'synchronize' }}
         env:
-          LOGIN: ${{ github.event.pull_request.user.login }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
+          GH_TOKEN: ${{ steps.generate_ci_bot_token.outputs.token }}
+          LOGIN: ${{ needs.pr.outputs.login }}
+          AUTHOR: ${{ needs.pr.outputs.login }}
           MESSAGE: ""
-          ISSUE_NUMBER: ${{ github.event.pull_request.number }}
-          AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          ISSUE_NUMBER: ${{ needs.pr.outputs.number }}
+          AUTHOR_ASSOCIATION: ${{ needs.pr.outputs.author_association }}
           ISSUE_KIND: pr
           TYPE: synchronize
 
+      - name: PR Edited, Reopened or Draft State Changed
+        uses: wzshiming/gh-ci-bot@v1.8.0
+        if: ${{ github.event_name == 'workflow_run' && (needs.pr.outputs.action == 'edited' || needs.pr.outputs.action == 'converted_to_draft' || needs.pr.outputs.action == 'ready_for_review' || needs.pr.outputs.action == 'reopened') }}
+        env:
+          GH_TOKEN: ${{ steps.generate_ci_bot_token.outputs.token }}
+          LOGIN: ${{ needs.pr.outputs.login }}
+          AUTHOR: ${{ needs.pr.outputs.login }}
+          MESSAGE: ""
+          ISSUE_NUMBER: ${{ needs.pr.outputs.number }}
+          AUTHOR_ASSOCIATION: ${{ needs.pr.outputs.author_association }}
+          ISSUE_KIND: pr
+          TYPE: ${{ needs.pr.outputs.action }}
+
+      - name: Issue Labeled or Unlabeled
+        uses: wzshiming/gh-ci-bot@v1.8.0
+        if: ${{ github.event_name == 'issues' && (github.event.action == 'labeled' || github.event.action == 'unlabeled') }}
+        env:
+          GH_TOKEN: ${{ steps.generate_ci_bot_token.outputs.token }}
+          LOGIN: ${{ github.event.sender.login }}
+          AUTHOR: ${{ github.event.issue.user.login }}
+          MESSAGE: ""
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          AUTHOR_ASSOCIATION: ${{ github.event.issue.author_association }}
+          ISSUE_KIND: issue
+          TYPE: ${{ github.event.action }}
+
+      - name: PR Labeled or Unlabeled
+        uses: wzshiming/gh-ci-bot@v1.8.0
+        if: ${{ github.event_name == 'workflow_run' && (needs.pr.outputs.action == 'labeled' || needs.pr.outputs.action == 'unlabeled') }}
+        env:
+          GH_TOKEN: ${{ steps.generate_ci_bot_token.outputs.token }}
+          LOGIN: ${{ github.event.workflow_run.actor.login }}
+          AUTHOR: ${{ needs.pr.outputs.login }}
+          MESSAGE: ""
+          ISSUE_NUMBER: ${{ needs.pr.outputs.number }}
+          AUTHOR_ASSOCIATION: ${{ needs.pr.outputs.author_association }}
+          ISSUE_KIND: pr
+          TYPE: ${{ needs.pr.outputs.action }}
+
       - name: Issue Commented
-        uses: wzshiming/gh-ci-bot@v1.5.0
+        uses: wzshiming/gh-ci-bot@v1.8.0
         if: ${{ github.event_name == 'issue_comment' && !github.event.issue.pull_request }}
         env:
+          GH_TOKEN: ${{ steps.generate_ci_bot_token.outputs.token }}
           LOGIN: ${{ github.event.comment.user.login }}
           AUTHOR: ${{ github.event.issue.user.login }}
           MESSAGE: ${{ github.event.comment.body }}
@@ -170,9 +377,10 @@ jobs:
           TYPE: comment
 
       - name: PR Review Commented
-        uses: wzshiming/gh-ci-bot@v1.5.0
+        uses: wzshiming/gh-ci-bot@v1.8.0
         if: ${{ github.event_name == 'pull_request_review_comment' }}
         env:
+          GH_TOKEN: ${{ steps.generate_ci_bot_token.outputs.token }}
           LOGIN: ${{ github.event.comment.user.login }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
           MESSAGE: ${{ github.event.comment.body }}
@@ -181,10 +389,24 @@ jobs:
           ISSUE_KIND: pr
           TYPE: comment
 
+      - name: PR Review Submitted
+        uses: wzshiming/gh-ci-bot@v1.8.0
+        if: ${{ github.event_name == 'pull_request_review' && github.event.review.body != '' }}
+        env:
+          GH_TOKEN: ${{ steps.generate_ci_bot_token.outputs.token }}
+          LOGIN: ${{ github.event.review.user.login }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          MESSAGE: ${{ github.event.review.body }}
+          ISSUE_NUMBER: ${{ github.event.pull_request.number }}
+          AUTHOR_ASSOCIATION: ${{ github.event.review.author_association }}
+          ISSUE_KIND: pr
+          TYPE: comment
+
       - name: PR Commented
-        uses: wzshiming/gh-ci-bot@v1.5.0
+        uses: wzshiming/gh-ci-bot@v1.8.0
         if: ${{ github.event_name == 'issue_comment' && github.event.issue.pull_request }}
         env:
+          GH_TOKEN: ${{ steps.generate_ci_bot_token.outputs.token }}
           LOGIN: ${{ github.event.comment.user.login }}
           AUTHOR: ${{ github.event.issue.user.login }}
           MESSAGE: ${{ github.event.comment.body }}

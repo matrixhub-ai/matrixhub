@@ -9,6 +9,8 @@ Matrixhub Documentation is available on [matrixhub.ai](https://matrixhub.ai).
 ## Repository Docs
 
 - [Development guide](development.md)
-- [Architecture guide](architecture.md)
-- [Roadmap](roadmap.md)
+- [Code architecture](code-architecture.md)
+- [Technical design docs](design/README.md)
+- [Architecture](design/architecture.md)
+- [Roadmap](../ROADMAP.md)
 - [Release process](release-process.md)

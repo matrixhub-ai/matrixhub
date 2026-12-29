@@ -233,7 +233,7 @@ func getRepoInformation(r *http.Request) repoInformation {
 }
 
 func (h *Handler) openRepo(ctx context.Context, ri repoInformation, repoPath, service string) (*repository.Repository, error) {
-	if h.mirror == nil || service != repository.GitUploadPack {
+	if ri.RepoType != "models" || h.mirror == nil || service != repository.GitUploadPack {
 		return repository.Open(repoPath)
 	}
 	if err := h.modelService.CheckOrSyncFromRemote(ctx, ri.Namespace, ri.Name); err != nil {

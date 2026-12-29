@@ -1,4 +1,4 @@
-ARG GO_VERSION=1.25
+ARG GO_VERSION=1.26.11
 ARG ALPINE_VERSION=3.23
 
 ARG BASE_IMAGE_PREFIX=docker.io
@@ -10,7 +10,7 @@ ARG NODE_IMAGE_VERSION=22
 
 ##########################################
 
-FROM --platform=$BUILDPLATFORM ${BASE_IMAGE_PREFIX}/library/golang:${GO_VERSION}-alpine${ALPINE_VERSION} AS builder
+FROM ${BASE_IMAGE_PREFIX}/library/golang:${GO_VERSION}-alpine${ALPINE_VERSION} AS builder
 
 WORKDIR /workspace
 
@@ -30,11 +30,10 @@ COPY . .
 RUN --mount=type=cache,target=/go/pkg/mod \
     go mod download
 
-ARG TARGETARCH
 ARG LD_FLAGS
 ENV LD_FLAGS=${LD_FLAGS}
+ENV CGO_ENABLED=1
 RUN --mount=type=cache,target=/go/pkg/mod \
-    GOOS=linux GOARCH=$TARGETARCH \
     go build -ldflags="${LD_FLAGS}" -o /matrixhub ./cmd/matrixhub
 
 ##########################################
@@ -58,7 +57,8 @@ ARG HTTP_PROXY
 ARG HTTPS_PROXY
 
 RUN --mount=type=cache,target=/var/cache/apk \
-    apk add ca-certificates git && \
+    apk add --no-cache ca-certificates git && \
+    apk upgrade --no-cache && \
     update-ca-certificates
 
 COPY --from=builder /matrixhub /usr/local/bin/matrixhub

@@ -49,7 +49,7 @@ var _ = Describe("Robot", Label("robot"), func() {
 	// 1. CreateRobotAccount API
 	// ═══════════════════════════════════════════════════════════
 	Context("CreateRobotAccount API", func() {
-		It("should create a robot account and return a non-empty token", Label("R00001"), func() {
+		It("should create a robot account and return a non-empty token", Label("R00001", "smoke"), func() {
 			name := generateRobotName("rb-create")
 			resp, _, err := robotsApi.RobotsCreateRobotAccount(ctx, v1alpha1robot.V1alpha1CreateRobotAccountRequest{
 				Name:        name,
@@ -247,6 +247,7 @@ var _ = Describe("Robot", Label("robot"), func() {
 			_, _, err := robotsApi.RobotsCreateRobotAccount(ctx, v1alpha1robot.V1alpha1CreateRobotAccountRequest{
 				Name:        robotName,
 				Description: "original description",
+				ExpireDays:  30,
 			})
 			Expect(err).NotTo(HaveOccurred())
 
@@ -293,6 +294,8 @@ var _ = Describe("Robot", Label("robot"), func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(resp.ExpireDays).To(Equal(int32(0)))
 			Expect(*resp.ExpireStatus).To(Equal(v1alpha1robot.NEVER_V1alpha1RobotAccountExpireStatus))
+			Expect(resp.Status).NotTo(BeNil())
+			Expect(*resp.Status).To(Equal(v1alpha1robot.ENABLED_V1alpha1RobotAccountStatus))
 		})
 
 		It("should fail to update a non-existent robot account", Label("R00012"), func() {
@@ -391,4 +394,3 @@ var _ = Describe("Robot", Label("robot"), func() {
 		})
 	})
 })
-

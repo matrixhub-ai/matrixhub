@@ -16,7 +16,13 @@ package user
 
 import (
 	"context"
+	"errors"
 	"time"
+)
+
+var (
+	ErrSSHKeyAlreadyExists = errors.New("ssh key already exists")
+	ErrSSHKeyExpired       = errors.New("ssh key has expired and cannot be reused")
 )
 
 type SSHKey struct {
@@ -30,13 +36,14 @@ type SSHKey struct {
 }
 
 func (s SSHKey) IsExpired(t time.Time) bool {
-	return s.ExpireAt != nil && s.ExpireAt.Before(t)
+	return s.ExpireAt != nil && !s.ExpireAt.After(t)
 }
 
 func (SSHKey) TableName() string {
 	return "ssh_keys"
 }
 
+//go:generate go tool mockgen -source=ssh_key.go -destination=mocks/ssh_key_repo_mock.go -package=mocks
 type ISSHKeyRepo interface {
 	GetByFingerprint(ctx context.Context, fingerprint string) (*SSHKey, error)
 	ListSSHKeys(ctx context.Context, userId int) ([]*SSHKey, error)
