@@ -13,3 +13,7 @@
 | Hai Tang | [@CoderTH](https://github.com/CoderTH) | [xFusion](https://www.xfusion.com) |
 | Shuang Liu | [@lemontrees123](https://github.com/lemontrees123) | [DaoCloud](https://daocloud.io) |
 | Jinye Shi | [@shijinye](https://github.com/shijinye) | [DaoCloud](https://daocloud.io) |
+| Bailing Li | [@bailinglili](https://github.com/bailinglili) | [DaoCloud](https://daocloud.io) |
+| Jian Tan | [@JaredTan95](https://github.com/JaredTan95) | [DaoCloud](https://daocloud.io) |
+| Xiaoxun Zhang | [@fkajerry](https://github.com/fkajerry) | [DaoCloud](https://daocloud.io) |
+| Minquan Chen | [@Frapschen](https://github.com/Frapschen) | [DaoCloud](https://daocloud.io) |
