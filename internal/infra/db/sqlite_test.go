@@ -21,6 +21,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -71,7 +72,7 @@ func TestNewSQLiteMigratesDatabase(t *testing.T) {
 	require.NoError(t, database.Table("schema_migrations").
 		Select("version, dirty").
 		Row().Scan(&migrationVersion, &dirty))
-	require.Equal(t, uint(2), migrationVersion)
+	require.Equal(t, uint(3), migrationVersion)
 	require.False(t, dirty)
 
 	var userCount int64
@@ -328,6 +329,35 @@ func requirePrivateSQLiteFile(t *testing.T, path string) {
 		require.NoError(t, err)
 		require.Equal(t, os.FileMode(0o600), info.Mode().Perm())
 	}
+}
+
+func TestSQLiteMigrationRenamesDuplicateRegistries(t *testing.T) {
+	database, err := New(Config{Driver: DriverSQLite, DSN: ":memory:"})
+	require.NoError(t, err)
+	sqlDB, err := database.DB()
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, sqlDB.Close())
+	})
+
+	session, err := newSQLiteMigrateSession(sqlDB, "file://"+filepath.Join(migrationSQLPath(t), DriverSQLite), "")
+	require.NoError(t, err)
+	require.NoError(t, session.Migrate(2))
+
+	longName := strings.Repeat("a", 64)
+	for _, name := range []string{"hf", "HF", "hf", "other", longName, longName} {
+		require.NoError(t, database.Exec(
+			"INSERT INTO registries (name, description, type, url, status) VALUES (?, '', 't', 'u', 0)", name,
+		).Error)
+	}
+	require.NoError(t, session.Up())
+
+	var names []string
+	require.NoError(t, database.Raw("SELECT name FROM registries ORDER BY id").Scan(&names).Error)
+	require.Equal(t, []string{
+		"hf", "HF-duplicate-2", "hf-duplicate-3", "other",
+		longName, strings.Repeat("a", 52) + "-duplicate-6",
+	}, names)
 }
 
 func assertSQLiteCaseInsensitiveUniqueNames(t *testing.T, database *gorm.DB) {
