@@ -29,6 +29,7 @@ import {
   editRegistryFormSchema,
   getRegistryDefaultUrl,
   getRegistryFormValues,
+  getRegistryNameInputValue,
   getRegistryUrlCopyKeys,
   isRegistryUrlPristine,
   isLikelyRepositoryUrl,
@@ -248,6 +249,13 @@ export function RegistryFormModal({
               data-autofocus
               value={field.state.value}
               onChange={event => field.handleChange(
+                getRegistryNameInputValue(
+                  event.currentTarget.value,
+                  (event.nativeEvent as InputEvent).isComposing,
+                ),
+              )}
+              // Some browsers fire no further change once composition ends.
+              onCompositionEnd={event => field.handleChange(
                 sanitizeRegistryName(event.currentTarget.value),
               )}
               onBlur={field.handleBlur}
