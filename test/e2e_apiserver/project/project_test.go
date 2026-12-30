@@ -75,10 +75,15 @@ var _ = Describe("Project", Label("project"), func() {
 				tools.GenerateTestProjectName("Test"),
 				tools.GenerateTestProjectName("MyProject"),
 				tools.GenerateTestProjectName("ABC-123"),
+				"aa",
+				"11",
+				"AAAA",
+				"kk",
 			}
 			projectType := v1alpha1project.PRIVATE_V1alpha1ProjectType
 
 			for _, name := range validNames {
+				_, _, _ = projectsApi.ProjectsDeleteProject(ctx, name)
 				_, _, err := projectsApi.ProjectsCreateProject(ctx, v1alpha1project.V1alpha1CreateProjectRequest{
 					Name:  name,
 					Type_: &projectType,
@@ -97,9 +102,6 @@ var _ = Describe("Project", Label("project"), func() {
 				"test*123", // contains special char
 				"test~01",  // contains special char
 				"1test-",   // ends with hyphen
-				"aa",       // fewer than 2 distinct characters
-				"11",       // fewer than 2 distinct characters
-				"AAAA",     // fewer than 2 distinct characters
 			}
 
 			for _, name := range invalidNames {

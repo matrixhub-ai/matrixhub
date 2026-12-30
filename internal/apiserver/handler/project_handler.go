@@ -59,9 +59,6 @@ func (h *ProjectHandler) CreateProject(ctx context.Context, req *projectv1alpha1
 	if err := req.ValidateAll(); err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	if !hasAtLeastTwoDistinctChars(req.GetName()) {
-		return nil, status.Error(codes.InvalidArgument, "project name must contain at least 2 distinct characters")
-	}
 	if strings.TrimSpace(req.GetOrganization()) != "" && req.GetRegistryId() == nil {
 		return nil, status.Error(codes.InvalidArgument, "registry is required when organization is specified")
 	}
@@ -448,17 +445,4 @@ func convertProtoPermissionFilterToDomain(f projectv1alpha1.ProjectPermissionFil
 	default:
 		return project.PermissionFilterUnspecified
 	}
-}
-
-func hasAtLeastTwoDistinctChars(s string) bool {
-	if len(s) < 2 {
-		return false
-	}
-	first := s[0]
-	for i := 1; i < len(s); i++ {
-		if s[i] != first {
-			return true
-		}
-	}
-	return false
 }
