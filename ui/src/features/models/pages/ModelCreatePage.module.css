@@ -5,9 +5,8 @@
 
 .fields {
   display: grid;
-  grid-template-columns: minmax(0, 26fr) minmax(0, 35fr);
+  grid-template-columns: minmax(0, 26fr) 0.75rem minmax(0, 35fr);
   align-items: start;
-  gap: 0.75rem;
 }
 
 .fields :global(.mantine-Input-wrapper):not([data-error]) {
@@ -22,5 +21,9 @@
   .fields {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--mantine-spacing-md);
+  }
+
+  .separator {
+    display: none;
   }
 }

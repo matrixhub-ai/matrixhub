@@ -199,6 +199,10 @@ export function ModelCreatePage({ initialProjectId = '' }: ModelCreatePageProps)
             )}
           </form.Field>
 
+          <Text className={classes.separator} c="dimmed" ta="center" mt={26} lh={rem(32)} aria-hidden>
+            /
+          </Text>
+
           <form.Field name="name" validators={{ onChange: nameValidator }}>
             {field => (
               <TextInput
