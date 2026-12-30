@@ -30,6 +30,10 @@
     "tree": "模型文件",
     "setting": "模型设置",
     "history": "{{count}} 条提交",
+    "downloadNotice": {
+      "title": "模型文件尚未下载",
+      "description": "当前环境已预置该模型的信息，但模型文件尚未下载，首次下载可能需要较长时间。"
+    },
     "useModel": {
       "title": "使用 {{engine}} 模型",
       "intro": {
@@ -77,15 +81,13 @@
         "configureHint": "私有项目或开启鉴权时需要 Token"
       },
       "download": {
-        "title": "下载模型",
         "intro": "通过命令将当前模型下载到本地环境，按以下顺序执行。",
         "install": "安装下载工具",
         "configure": "配置下载地址",
-        "run": "下载模型",
+        "run": "下载模型文件",
         "note": "模型默认保存到"
       },
       "upload": {
-        "title": "上传模型文件",
         "intro": "通过命令将本地文件上传到当前模型仓库。",
         "configure": "配置 MatrixHub",
         "run": "执行上传",

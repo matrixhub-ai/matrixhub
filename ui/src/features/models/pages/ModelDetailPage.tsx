@@ -1,6 +1,8 @@
 import {
   Box,
   Button,
+  Center,
+  Loader,
   Menu,
   Tabs,
 } from '@mantine/core'
@@ -11,11 +13,12 @@ import {
   IconDownload,
   IconTerminal2,
 } from '@tabler/icons-react'
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import {
   Link,
   getRouteApi,
   linkOptions,
-  useMatchRoute,
+  useChildMatches,
 } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -23,6 +26,9 @@ import { useTranslation } from 'react-i18next'
 import { useProjectRole } from '@/features/auth/useProjectRole'
 import { type ModelCommandType } from '@/features/models/command-guide/commandGuides'
 import { ModelCommandDrawer } from '@/features/models/command-guide/ModelCommandDrawer'
+import { PresetDownloadNotice } from '@/features/models/components/PresetDownloadNotice'
+import { isInitialModelTree, needsModelTreeCheck } from '@/features/models/modelDownload'
+import { modelQueryOptions, modelTreeQueryOptions } from '@/features/models/models.query'
 import { buildModelBadges, buildModelMetaItems } from '@/features/models/models.utils'
 import { UseModelDrawer } from '@/features/models/use-model/UseModelDrawer'
 import {
@@ -38,10 +44,7 @@ interface ModelDetailPageProps {
   children: ReactNode
 }
 
-const {
-  useLoaderData,
-  useParams,
-} = getRouteApi('/(auth)/(app)/projects_/$projectId/models/$modelId')
+const { useParams } = getRouteApi('/(auth)/(app)/projects_/$projectId/models/$modelId')
 
 export function ModelDetailPage({
   children,
@@ -53,8 +56,10 @@ export function ModelDetailPage({
     projectId, modelId,
   } = useParams()
 
-  const { model } = useLoaderData()
+  const { data: model } = useSuspenseQuery(modelQueryOptions(projectId, modelId))
+  const defaultBranch = model.defaultBranch || 'main'
   const commandDialog = usePayloadModal<ModelCommandType>()
+  const openDownloadGuide = () => commandDialog.open('download')
   const useModelDrawer = usePayloadModal<UseModelEngine>()
   const projectRole = useProjectRole(projectId)
   const hasSettingsRight = projectRole === ProjectRoleType.ROLE_TYPE_PROJECT_ADMIN
@@ -77,7 +82,7 @@ export function ModelDetailPage({
       params: {
         projectId,
         modelId,
-        ref: model.defaultBranch ?? 'main',
+        ref: defaultBranch,
         _splat: '',
       },
     },
@@ -94,17 +99,24 @@ export function ModelDetailPage({
       : []),
   ])
 
-  const matchRoute = useMatchRoute()
-  const isTreeTabRoute = (
-    !!matchRoute({ to: '/projects/$projectId/models/$modelId/tree/$ref/$' })
-    || !!matchRoute({ to: '/projects/$projectId/models/$modelId/blob/$ref/$' })
-    || !!matchRoute({ to: '/projects/$projectId/models/$modelId/commit/$commitId' })
-    || !!matchRoute({ to: '/projects/$projectId/models/$modelId/commits/$ref' })
-  )
-
-  const activeTab = isTreeTabRoute
-    ? 'tree'
-    : (tabRoutes.find(tab => matchRoute({ to: tab.to }))?.id || tabRoutes[0].id)
+  const child = useChildMatches({ select: matches => matches[0] })
+  const isReadme = child?.routeId === '/(auth)/(app)/projects_/$projectId/models/$modelId/'
+  const isSettings = child?.routeId === '/(auth)/(app)/projects_/$projectId/models/$modelId/settings/'
+  const activeTab = isReadme ? 'desc' : isSettings ? 'settings' : 'tree'
+  const isDefaultRoot = child?.routeId === '/(auth)/(app)/projects_/$projectId/models/$modelId/tree/$ref/$'
+    && child.params.ref === defaultBranch && !child.params._splat
+  const checkFiles = (isReadme || isDefaultRoot) && needsModelTreeCheck(model)
+  const rootTree = useQuery({
+    ...modelTreeQueryOptions(projectId, modelId, {
+      revision: defaultBranch,
+      path: '',
+    }),
+    enabled: checkFiles,
+    refetchOnWindowFocus: 'always',
+  })
+  // Keep the files page mounted if it retries a failed tree request.
+  const checkingFiles = checkFiles && rootTree.isLoading && !rootTree.isFetched
+  const showNotice = checkFiles && rootTree.isSuccess && isInitialModelTree(rootTree.data)
 
   return (
     <Box pt={20} pb={32}>
@@ -130,7 +142,7 @@ export function ModelDetailPage({
                 fw="normal"
                 variant="light"
                 leftSection={<IconDownload size={16} />}
-                onClick={() => commandDialog.open('download')}
+                onClick={openDownloadGuide}
               >
                 {t('model.detail.download')}
               </Button>
@@ -174,7 +186,11 @@ export function ModelDetailPage({
         </Tabs.List>
       </Tabs>
 
-      {children}
+      {checkingFiles
+        ? <Center p="xl"><Loader /></Center>
+        : showNotice
+          ? <PresetDownloadNotice onDownload={openDownloadGuide} />
+          : children}
       {commandDialog.payload && (
         <ModelCommandDrawer
           opened={commandDialog.opened}

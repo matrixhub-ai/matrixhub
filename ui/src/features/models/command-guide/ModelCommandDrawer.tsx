@@ -44,7 +44,7 @@ export function ModelCommandDrawer({
     <GuideDrawer
       opened={opened}
       onClose={onClose}
-      title={t(`model.detail.commandGuide.${type}.title`)}
+      title={t(`model.detail.${type}`)}
       intro={t(`model.detail.commandGuide.${type}.intro`)}
     >
       <GuideStep

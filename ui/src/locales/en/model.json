@@ -24,12 +24,16 @@
   },
   "detail": {
     "upload": "Upload Model Files",
-    "download": "Download Model",
+    "download": "Download Model Files",
     "use": "Use This Model",
     "desc": "Model Introduction",
     "tree": "Model Files",
     "setting": "Settings",
     "history": "Commit History",
+    "downloadNotice": {
+      "title": "Model files have not been downloaded",
+      "description": "This environment includes the model metadata. The first download of the model files may take some time."
+    },
     "useModel": {
       "title": "Use This Model with {{engine}}",
       "intro": {
@@ -77,15 +81,13 @@
         "configureHint": "A token is required for private projects or when authentication is enabled"
       },
       "download": {
-        "title": "Download Model",
         "intro": "Download this model to your machine with the commands below, in order.",
         "install": "Install the download tool",
         "configure": "Configure the download endpoint",
-        "run": "Download the model",
+        "run": "Download the model files",
         "note": "Files are saved to"
       },
       "upload": {
-        "title": "Upload Model Files",
         "intro": "Upload local files to this model repository with the commands below.",
         "configure": "Configure MatrixHub",
         "run": "Run the upload",
