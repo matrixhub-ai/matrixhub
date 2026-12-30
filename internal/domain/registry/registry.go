@@ -20,6 +20,9 @@ import (
 	"time"
 )
 
+// ErrNameTaken indicates that another registry already uses the name.
+var ErrNameTaken = errors.New("registry name is already taken")
+
 // ErrInUse indicates that a registry is still referenced by another resource.
 var ErrInUse = errors.New("registry is still in use")
 

@@ -58,7 +58,7 @@ func (r *RegistryRepo) GetRegistry(ctx context.Context, id int) (*registry.Regis
 
 func (r *RegistryRepo) CreateRegistry(ctx context.Context, reg registry.Registry) (*registry.Registry, error) {
 	if err := r.db.WithContext(ctx).Create(&reg).Error; err != nil {
-		return nil, err
+		return nil, registryNameError(err)
 	}
 	return &reg, nil
 }
@@ -72,7 +72,17 @@ func (r *RegistryRepo) UpdateRegistry(ctx context.Context, reg registry.Registry
 		"credential_type": reg.CredentialType,
 		"auth_info":       reg.AuthInfo,
 	}
-	return r.db.WithContext(ctx).Model(&registry.Registry{}).Where("id = ?", reg.ID).Updates(updates).Error
+	err := r.db.WithContext(ctx).Model(&registry.Registry{}).Where("id = ?", reg.ID).Updates(updates).Error
+	return registryNameError(err)
+}
+
+// registryNameError maps a unique constraint violation to registry.ErrNameTaken.
+// The name is the only unique column a caller can set.
+func registryNameError(err error) error {
+	if errors.Is(err, gorm.ErrDuplicatedKey) {
+		return registry.ErrNameTaken
+	}
+	return err
 }
 
 func (r *RegistryRepo) DeleteRegistry(ctx context.Context, id int) error {

@@ -94,6 +94,33 @@ func TestSQLiteRepositoryContract(t *testing.T) {
 	assertCASUpdatesTimestamps(t, database)
 }
 
+func TestRegistryRepo_RejectsTakenName(t *testing.T) {
+	database, _ := newSQLiteRepositoryTestDatabase(t)
+	ctx := context.Background()
+	repo := NewRegistryRepo(database)
+	create := func(name string) (*registry.Registry, error) {
+		return repo.CreateRegistry(ctx, registry.Registry{
+			Name: name,
+			URL:  "https://hf-mirror.com",
+			Type: "REGISTRY_TYPE_HUGGINGFACE",
+		})
+	}
+
+	_, err := create("hf-mirror")
+	require.NoError(t, err)
+	other, err := create("other")
+	require.NoError(t, err)
+
+	_, err = create("HF-Mirror")
+	require.ErrorIs(t, err, registry.ErrNameTaken)
+
+	other.Name = "hf-mirror"
+	require.ErrorIs(t, repo.UpdateRegistry(ctx, *other), registry.ErrNameTaken)
+
+	other.Name = "other"
+	require.NoError(t, repo.UpdateRegistry(ctx, *other), "keeping its own name is not a conflict")
+}
+
 func TestRegistryRepo_DeleteRejectsReferencedRegistry(t *testing.T) {
 	database, _ := newSQLiteRepositoryTestDatabase(t)
 	ctx := context.Background()

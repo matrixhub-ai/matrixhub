@@ -57,3 +57,23 @@ func TestDeleteRegistryReturnsFailedPreconditionWhenInUse(t *testing.T) {
 	require.Equal(t, codes.FailedPrecondition, status.Code(err))
 	require.Contains(t, status.Convert(err).Message(), "referenced")
 }
+
+func TestCreateRegistryReturnsAlreadyExistsForTakenName(t *testing.T) {
+	repo := registrymocks.NewMockIRegistryRepo(gomock.NewController(t))
+	repo.EXPECT().CreateRegistry(gomock.Any(), gomock.Any()).Return(nil, registry.ErrNameTaken)
+
+	h := &RegistryHandler{registryRepo: repo}
+	_, err := h.CreateRegistry(t.Context(), &v1alpha1.CreateRegistryRequest{Name: "hf-mirror", Url: "https://huggingface.co"})
+
+	require.Equal(t, codes.AlreadyExists, status.Code(err))
+}
+
+func TestUpdateRegistryReturnsAlreadyExistsForTakenName(t *testing.T) {
+	repo := registrymocks.NewMockIRegistryRepo(gomock.NewController(t))
+	repo.EXPECT().UpdateRegistry(gomock.Any(), gomock.Any()).Return(registry.ErrNameTaken)
+
+	h := &RegistryHandler{registryRepo: repo}
+	_, err := h.UpdateRegistry(t.Context(), &v1alpha1.UpdateRegistryRequest{Id: 2, Name: "hf-mirror", Url: "https://huggingface.co"})
+
+	require.Equal(t, codes.AlreadyExists, status.Code(err))
+}

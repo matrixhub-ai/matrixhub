@@ -94,6 +94,7 @@
     "pingError": "测试连接失败"
   },
   "errors": {
-    "missingRegistryId": "目标仓库 ID 缺失"
+    "missingRegistryId": "目标仓库 ID 缺失",
+    "nameExists": "目标仓库名称已存在"
   }
 }

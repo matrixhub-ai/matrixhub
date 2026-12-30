@@ -94,6 +94,7 @@
     "pingError": "Connection test failed"
   },
   "errors": {
-    "missingRegistryId": "Registry ID is missing"
+    "missingRegistryId": "Registry ID is missing",
+    "nameExists": "Target registry name already exists"
   }
 }
